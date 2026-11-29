@@ -23,7 +23,7 @@
     <!-- Lectura de PDF (texto e imágenes incrustadas) para la carga masiva con IA -->
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <!-- Testing -->
-    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="QRCoder" Version="1.8.1" />
