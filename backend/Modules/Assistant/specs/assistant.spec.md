@@ -24,8 +24,13 @@ La pantalla debe mostrar `data` además del texto: si el modelo redacta mal un n
 
 ## Cómo piensa (orquestación, `AssistantOrchestrator` + `AssistantRouter`)
 
+Premisa (`specs/agentes-ia.md`): primero la sesión, luego la BD del módulo y luego decidir. Nunca pregunta quién es
+el usuario, qué rol tiene ni qué equipos tiene: el bloque «Tu sesión» va al final del prompt del ejecutor y una línea
+de sesión va al router. Si la respuesta usa equipos de la sesión, `steps` empieza con `sesion`.
+
 ```
-mensaje → sesión (usuario, rol) → permisos del rol (BD) → registro filtrado: solo las capacidades permitidas
+mensaje → sesión (usuario, rol y sus equipos: AssistantSession, specs/agentes-ia.md) → permisos del rol (BD)
+        → registro filtrado: solo las capacidades permitidas
         → ROUTER: 1 llamada corta, JSON forzado por esquema (`response_format` json_schema), máx. 220 tokens
             { tipo: consulta|accion|charla|aclarar|sin_permiso, herramientas: [solo permitidas, máx. 3],
               partes: [cada cosa que pide, reescrita completa], area_sin_permiso, respuesta }
@@ -87,8 +92,8 @@ permitidos). Devuelve solo lo que el rol del usuario puede usar. Agregar una cap
 | `mantenimientos_proximos` | `GetUpcomingMaintenanceQuery` | `maintenance.manage` |
 | `resumen_inventario` | `GetDashboardSummaryQuery` | `dashboard.view` |
 | `novedades` (incidentes y tickets desde una fecha; cada parte con su permiso) | `GetIncidentsQuery` + `GetTicketsQuery` | — |
-| `mis_equipos` (equipos asignados al que pregunta, con sus tickets y el técnico de cada uno) | `GetMyAssetsQuery` + `GetTicketsQuery` | — |
-| `proponer_ticket` (borrador de ticket; **no escribe**: la tarjeta del panel lo crea con `POST /api/tickets` al confirmar; sin `assets.view` solo liga equipos de `mis_equipos`; si ya hay un ticket abierto igual (`TicketGuard`) devuelve `ticket_existente` y no arma borrador; si el borrador no trae equipo, la tarjeta pregunta cuál de "Mis equipos" falla u "Otro") | `GetMyAssetsQuery` (si indica equipo) | `assistant.tickets.propose` (USUARIO_GENERAL; ADMIN también, tiene todos) |
+| `mis_equipos` (tickets de cada equipo asignado al que pregunta y el técnico de cada uno; la lista de equipos ya va en la sesión) | `GetMyAssetsQuery` + `GetTicketsQuery` | — |
+| `proponer_ticket` (borrador de ticket; **no escribe**: la tarjeta del panel lo crea con `POST /api/tickets` al confirmar; sin equipo y con uno solo asignado en la sesión liga ese; sin `assets.view` solo liga equipos de la sesión; si ya hay un ticket abierto igual (`TicketGuard`) devuelve `ticket_existente` y no arma borrador; si el borrador no trae equipo y tiene varios, la tarjeta pregunta cuál de "Mis equipos" falla u "Otro") | Sesión (`GetMyAssetsQuery` solo si tiene más de 10) | `assistant.tickets.propose` (USUARIO_GENERAL; ADMIN también, tiene todos) |
 | `proponer_incidente` (etapa 4: borrador de incidente sobre un equipo concreto; **no escribe**: la tarjeta lo crea con `POST /api/incidents` al confirmar y avisa que el equipo quedará CON_FALLA; tipo y prioridad del catálogo, MEDIA por omisión) | — (resuelve el código con el catálogo de activos) | `incidents.create` |
 | `buscar_usuarios` (quiénes son técnicos o administradores, cuántas cuentas hay por rol; sin correos ni datos personales) | `GetUsersQuery` + conteo por rol sobre `app_users` | `users.view` |
 | `buscar_manual` (RAG) | `ManualIndex` | — |

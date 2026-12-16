@@ -38,8 +38,11 @@ public sealed class ToolArgumentException(string message) : Exception(message);
 
 /// <summary>Lo que necesitan las herramientas: servicios, catálogos y traducción de nombres a ids.</summary>
 public sealed class ToolContext(IServiceProvider services, TecnmInventarioDbContext db, AiCatalog catalog, DateTime nowUtc,
-    IReadOnlySet<string>? permissions = null, string userText = "", string question = "", long userId = 0)
+    IReadOnlySet<string>? permissions = null, string userText = "", string question = "", long userId = 0, AssistantSession? session = null)
 {
+    /// <summary>Sesión cargada por el servidor antes de decidir (quién es, su rol, sus equipos). Ver specs/agentes-ia.md.</summary>
+    public AssistantSession Session { get; } = session ?? AssistantSession.Empty;
+
     /// <summary>Quien pregunta: para "lo mío" (asignados a mí). Las queries vuelven a filtrar por su cuenta.</summary>
     public long UserId { get; } = userId;
 

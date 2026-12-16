@@ -39,6 +39,8 @@ onMounted(async () => {
     assistantApi.myAssets().then((l) => (assets.value = l)).catch(() => (assets.value = [])),
     ticketsApi.locations().then((l) => (locations.value = l)).catch(() => (locations.value = [])),
   ])
+  // Un solo equipo asignado: ya se sabe cuál es (sesión), queda elegido; en el paso 2 se puede cambiar.
+  if (assets.value.length === 1) preselect(assets.value[0])
   loading.value = false
 })
 
@@ -60,7 +62,7 @@ function focusSoon() {
   nextTick(() => root.value?.querySelector<HTMLElement>('[data-autofocus]')?.focus())
 }
 
-function pickAsset(a: MyAsset) {
+function preselect(a: MyAsset) {
   equipment.value = 'asset'
   answers.value.other = null
   answers.value.asset = {
@@ -72,6 +74,10 @@ function pickAsset(a: MyAsset) {
     serie: a.serialNumber,
     ubicacion: a.locationName,
   }
+}
+
+function pickAsset(a: MyAsset) {
+  preselect(a)
   next()
 }
 
@@ -185,7 +191,8 @@ function back() {
           v-for="a in assets"
           :key="a.assetId"
           type="button"
-          class="min-h-[40px] cursor-pointer rounded-full border border-border bg-card px-3 text-left text-sm text-primary hover:border-accent"
+          :aria-pressed="answers.asset?.assetId === a.assetId"
+          :class="['min-h-[40px] cursor-pointer rounded-full border px-3 text-left text-sm', answers.asset?.assetId === a.assetId ? 'border-accent bg-accent text-on-accent' : 'border-border bg-card text-primary hover:border-accent']"
           @click="pickAsset(a)"
         >
           {{ [a.assetTypeName, a.manufacturerName, a.modelName].filter(Boolean).join(' ') }} ({{ a.inventoryCode }})

@@ -336,10 +336,10 @@ public sealed class InventorySummaryTool : IAssistantTool
 public sealed class MyAssetsTool : IAssistantTool
 {
     public string Name => "mis_equipos";
-    public string Summary => "Los equipos asignados a quien pregunta (mi computadora, mi monitor), su estado y sus tickets con el técnico que los atiende.";
+    public string Summary => "Cómo van los tickets de los equipos asignados a quien pregunta (mi computadora, mi monitor) y el técnico que los atiende; la lista de sus equipos ya está en la sesión.";
     public string Source => "GetMyAssetsQuery + GetTicketsQuery";
     public string? Permission => null;
-    public string Description => "Los equipos asignados al usuario que pregunta (\"mi laptop\", \"mi equipo\", \"qué equipo tengo\"), con su estado y los tickets ligados a cada equipo con su técnico asignado. No hay fecha estimada de entrega registrada.";
+    public string Description => "Los tickets ligados a cada equipo asignado al usuario que pregunta, con su técnico asignado (\"¿cómo va lo de mi laptop?\"). Qué equipos tiene ya está en «Tu sesión»: no la uses solo para eso. No hay fecha estimada de entrega registrada.";
 
     public JsonObject Parameters(AiCatalog catalog) => Object();
 
@@ -381,7 +381,7 @@ public sealed class ProposeTicketTool : IAssistantTool
     public string Source => "GetMyAssetsQuery (borrador; lo crea POST /api/tickets al confirmar)";
     public ToolKind Kind => ToolKind.Borrador;
     public string? Permission => "assistant.tickets.propose";
-    public string Description => "Prepara un borrador de ticket de ayuda cuando el usuario pide abrir, levantar o reportar un problema (\"no prende mi laptop\", \"ábreme un ticket\"). No crea nada: el usuario lo revisa y confirma en una tarjeta. Si habla de su equipo y no sabes el código, usa antes mis_equipos. Para consultar tickets que ya existen usa buscar_tickets.";
+    public string Description => "Prepara un borrador de ticket de ayuda cuando el usuario pide abrir, levantar o reportar un problema (\"no prende mi laptop\", \"ábreme un ticket\"). No crea nada: el usuario lo revisa y confirma en una tarjeta. Los equipos del usuario están en «Tu sesión»: usa su código (si tiene uno solo y no dijo otro, se liga ese). Para consultar tickets que ya existen usa buscar_tickets.";
 
     public JsonObject Parameters(AiCatalog catalog) => Object(
         ("categoria", OneOf((catalog.TicketCategories ?? []).Select(c => c.Code),
@@ -404,15 +404,22 @@ public sealed class ProposeTicketTool : IAssistantTool
 
         long? assetId = null;
         var equipo = args.Str("equipo");
-        if (equipo is not null)
+        // Sin equipo y con uno solo asignado (dato de la sesión): es ese; no se le pregunta.
+        if (equipo is null && ctx.Session.OnlyAsset is { } only)
+            (assetId, equipo) = (only.AssetId, only.Code);
+        else if (equipo is not null)
         {
             if (ctx.Can("assets.view")) assetId = ctx.AssetId(equipo);
             else
             {
-                // Sin inventario completo solo puede ligar sus equipos (POST /api/tickets lo vuelve a revisar).
-                var mine = await ctx.Service<AssetsService>().GetMyAssetsAsync(new GetMyAssetsQuery(), ct);
-                assetId = mine.FirstOrDefault(a => string.Equals(a.InventoryCode, equipo, StringComparison.OrdinalIgnoreCase))?.AssetId
-                    ?? throw new ToolArgumentException($"«{equipo}» no es uno de los equipos asignados al usuario; consulta mis_equipos.");
+                // Sin inventario completo solo puede ligar sus equipos (POST /api/tickets lo vuelve a revisar). La sesión ya
+                // los trae; si tiene más de los que caben en ella, se consultan.
+                var mine = ctx.Session.TotalAssets <= ctx.Session.Assets.Count
+                    ? ctx.Session.Assets.Select(a => (a.AssetId, a.Code))
+                    : (await ctx.Service<AssetsService>().GetMyAssetsAsync(new GetMyAssetsQuery(), ct)).Select(a => (a.AssetId, Code: a.InventoryCode));
+                assetId = mine.FirstOrDefault(a => string.Equals(a.Code, equipo, StringComparison.OrdinalIgnoreCase)) is { AssetId: > 0 } hit
+                    ? hit.AssetId
+                    : throw new ToolArgumentException($"«{equipo}» no es uno de los equipos asignados al usuario (están en «Tu sesión»).");
             }
         }
 

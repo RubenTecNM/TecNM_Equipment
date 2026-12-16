@@ -140,6 +140,7 @@ builder.Services.AddHostedService<TecnmInventario.Api.Modules.BulkImport.AiImpor
 builder.Services.AddSingleton<TecnmInventario.Api.Modules.Assistant.ConversationStore>();
 builder.Services.AddSingleton<TecnmInventario.Api.Modules.Assistant.ManualIndex>();
 builder.Services.AddScoped<TecnmInventario.Api.Modules.Assistant.AssistantOrchestrator>();
+builder.Services.AddScoped<TecnmInventario.Api.Modules.Assistant.AssistantSessionLoader>();
 foreach (var tool in typeof(Program).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false }
              && typeof(TecnmInventario.Api.Modules.Assistant.IAssistantTool).IsAssignableFrom(t)))
     builder.Services.AddScoped(typeof(TecnmInventario.Api.Modules.Assistant.IAssistantTool), tool);

@@ -10,7 +10,8 @@ import type { MyAsset, TicketDraft } from '../types'
 // Borrador que armó Tecsito. Solo este clic crea el ticket: el modelo nunca escribe.
 const props = defineProps<{ draft: TicketDraft }>()
 
-// Sin equipo en el borrador: se pregunta cuál de "Mis equipos" falla (u "Otro"). Si no tiene equipos, no se pregunta.
+// Sin equipo en el borrador: se pregunta cuál de "Mis equipos" falla (u "Otro"). Si no tiene equipos, no se pregunta;
+// si tiene uno solo, es ese (dato de la sesión, specs/agentes-ia.md): se liga sin preguntar y se puede cambiar a "Otro".
 const askEquipment = props.draft.activo_id === null && !props.draft.equipo_datos
 const assets = ref<MyAsset[]>([])
 // undefined = aún sin elegir; null = "Otro / no es de un equipo".
@@ -19,7 +20,9 @@ const mustPick = computed(() => askEquipment && assets.value.length > 0 && picke
 const finalDraft = computed(() => (picked.value === undefined ? props.draft : withEquipment(props.draft, picked.value)))
 
 onMounted(async () => {
-  if (askEquipment) assets.value = await assistantApi.myAssets().catch(() => [])
+  if (!askEquipment) return
+  assets.value = await assistantApi.myAssets().catch(() => [])
+  if (assets.value.length === 1) picked.value = assets.value[0]
 })
 
 const state = ref<'draft' | 'sending' | 'created' | 'discarded'>('draft')
