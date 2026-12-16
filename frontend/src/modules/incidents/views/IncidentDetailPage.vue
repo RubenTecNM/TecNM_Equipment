@@ -14,6 +14,7 @@ import { formatDateTime } from '../../../shared/utils/format'
 import { incidentsApi } from '../api'
 import StatusChip from '../components/StatusChip.vue'
 import UiLoading from '../../../shared/components/UiLoading.vue'
+import UiButton from '../../../shared/components/UiButton.vue'
 import type { IncidentDetail } from '../types'
 import AssetTag from '../../../shared/components/AssetTag.vue'
 
@@ -101,25 +102,22 @@ function onConflict() {
   pageError.value = 'Otra persona modificó este incidente. Recargamos los datos; revísalos e intenta de nuevo.'
 }
 
-watch(
-  numericId,
-  () => {
-    if (!isValidId.value) return
-    state.value = 'loading'
-    events.value = null
-    loadTimeline()
-    incidentsApi
-      .getById(numericId.value)
-      .then((incident) => {
-        detail.value = incident
-        state.value = 'ready'
-      })
-      .catch((err) => {
-        state.value = err instanceof ApiError && err.status === 404 ? 'not-found' : 'error'
-      })
-  },
-  { immediate: true },
-)
+function loadIncident() {
+  if (!isValidId.value) return
+  state.value = 'loading'
+  events.value = null
+  loadTimeline()
+  incidentsApi
+    .getById(numericId.value)
+    .then((incident) => {
+      detail.value = incident
+      state.value = 'ready'
+    })
+    .catch((err) => {
+      state.value = err instanceof ApiError && err.status === 404 ? 'not-found' : 'error'
+    })
+}
+watch(numericId, loadIncident, { immediate: true })
 
 // Efecto del incidente sobre el estado del activo: mientras haya un incidente
 // abierto el activo no se libera; al resolver el último vuelve a circulación.
@@ -143,7 +141,10 @@ const assetNote = computed(() => {
       <RouterLink to="/incidents" class="text-sm text-primary underline-offset-2 hover:underline">Volver a incidentes</RouterLink>
     </div>
 
-    <p v-else-if="state === 'error' || !detail" role="alert" class="text-sm text-destructive-ink">No se pudo cargar el incidente.</p>
+    <div v-else-if="state === 'error' || !detail" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-destructive-ink">
+      <span>No se pudo cargar el incidente.</span>
+      <UiButton @click="loadIncident">Reintentar</UiButton>
+    </div>
 
     <div v-else class="space-y-6">
       <header class="space-y-1">
@@ -170,7 +171,7 @@ const assetNote = computed(() => {
         <p v-if="assetNote" class="mt-2 text-sm text-muted-foreground">{{ assetNote }}</p>
       </section>
 
-      <AssetContextPanel v-if="hasPermission('assets.view')" :asset-id="detail.assetId" :exclude-incident-id="detail.incidentId" />
+      <AssetContextPanel v-if="hasPermission('assets.view')" :asset-id="detail.assetId" :exclude-incident-id="detail.incidentId" hide-identity />
 
       <section aria-labelledby="detalles" class="rounded-lg border border-border bg-card p-5">
         <h2 id="detalles" class="mb-3 font-display text-base font-semibold text-foreground">Detalles</h2>

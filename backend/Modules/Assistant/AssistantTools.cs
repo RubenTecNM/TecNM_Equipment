@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using TecnmInventario.Api.Common.Ai;
 using TecnmInventario.Api.Common.Domain;
 using TecnmInventario.Api.Modules.Assets;
@@ -7,6 +8,7 @@ using TecnmInventario.Api.Modules.History;
 using TecnmInventario.Api.Modules.Incidents;
 using TecnmInventario.Api.Modules.Maintenance;
 using TecnmInventario.Api.Modules.Tickets;
+using TecnmInventario.Api.Modules.Users;
 using static TecnmInventario.Api.Modules.Assistant.ToolSchema;
 
 namespace TecnmInventario.Api.Modules.Assistant;
@@ -414,6 +416,18 @@ public sealed class ProposeTicketTool : IAssistantTool
             }
         }
 
+        // Mismo freno que POST /api/tickets: si ya hay uno abierto sobre esto, se ofrece ese en vez de otro borrador.
+        var duplicate = await TicketGuard.FindDuplicateAsync(
+            ctx.Db, ctx.UserId, category.Id, assetId, title, ct);
+        if (duplicate is not null)
+        {
+            return new ToolResult($"Ya existe el ticket {TicketMail.Number(duplicate.TicketId)} abierto sobre esto", new JsonObject
+            {
+                ["ticket_existente"] = new JsonObject { ["ticket_id"] = duplicate.TicketId, ["titulo"] = duplicate.Title },
+                ["aviso"] = $"No se preparó borrador: el usuario ya tiene abierto el ticket {TicketMail.Number(duplicate.TicketId)}. Dile que lo siga ahí y que puede agregar un comentario.",
+            });
+        }
+
         return new ToolResult($"Borrador de ticket «{title}» (aún sin crear)", new JsonObject
         {
             ["borrador"] = new JsonObject
@@ -567,6 +581,57 @@ public sealed class WorkloadTool : IAssistantTool
             ["tickets_sin_asignar"] = w.UnassignedOpenTickets,
             ["incidentes_sin_asignar"] = w.UnassignedOpenIncidents,
         });
+    }
+}
+
+public sealed class SearchUsersTool : IAssistantTool
+{
+    private static readonly string[] Roles = ["ADMIN", "TECNICO", "USUARIO_GENERAL"];
+
+    public string Name => "buscar_usuarios";
+    public string Summary => "Personas del sistema: quién es técnico o administrador, cuántas cuentas hay por rol y quién puede atender tickets.";
+    public string Source => "GetUsersQuery + app_users (conteo por rol)";
+    public string? Permission => "users.view";
+    public string Description => "Consulta las cuentas activas del sistema por nombre, usuario o rol (ADMIN, TECNICO, USUARIO_GENERAL): «¿quién es técnico?», «¿cuántos administradores hay?», «¿quién puede atender tickets?». Devuelve el total por rol y hasta 15 personas. No muestra correos ni datos personales, y no crea cuentas ni cambia roles: eso se hace en la pantalla Usuarios.";
+
+    public JsonObject Parameters(AiCatalog catalog) => Object(
+        ("texto", Text("nombre, apellido o usuario (parcial), ej. Ana, admin")),
+        ("rol", OneOf(Roles, "ADMIN = administrador; TECNICO = atiende tickets, incidentes y mantenimientos; USUARIO_GENERAL = alumnado y docentes")));
+
+    public async Task<ToolResult> ExecuteAsync(ToolArgs args, ToolContext ctx, CancellationToken ct)
+    {
+        var text = args.Str("texto");
+        var role = args.Enum("rol", Roles);
+        var users = await ctx.Service<UsersService>().GetUsersAsync(
+            new GetUsersQuery(text, role is null ? null : [role]), ct);
+
+        // Conteo por rol sin el tope de 50 del selector (solo lectura, sin lógica de negocio).
+        var counts = await ctx.Db.AppUsers.AsNoTracking()
+            .Where(u => !u.IsDeleted && u.Status == "activo")
+            .GroupBy(u => u.Role.Code)
+            .Select(g => new { Role = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var byRole = new JsonObject();
+        foreach (var c in counts.OrderBy(c => c.Role)) byRole[c.Role] = c.Count;
+        var total = counts.Sum(c => c.Count);
+        var limit = Math.Min(users.Count, ToolLimits.Rows);
+
+        return new ToolResult(
+            $"Usuarios activos → {total} en total" + (role is null ? "" : $", filtro {role}") + $" · {users.Count} coincidencias",
+            new JsonObject
+            {
+                ["total_activos"] = total,
+                ["por_rol"] = byRole,
+                ["coincidencias"] = users.Count,
+                ["mostrados"] = limit,
+                ["personas"] = new JsonArray(users.Take(limit).Select(u => (JsonNode)new JsonObject
+                {
+                    ["usuario"] = u.Username,
+                    ["nombre"] = $"{u.FirstName} {u.LastName}".Trim(),
+                    ["rol"] = u.RoleCode,
+                }).ToArray()),
+            });
     }
 }
 

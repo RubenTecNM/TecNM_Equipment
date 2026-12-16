@@ -67,19 +67,16 @@ function concurrencyConflict(): string {
 }
 
 // Carga inicial (y al navegar a otra ubicación desde el breadcrumb).
-watch(
-  numericId,
-  () => {
-    if (!isValidId.value) return
-    state.value = 'loading'
-    fetchAll()
-      .then(() => (state.value = 'ready'))
-      .catch((err) => {
-        state.value = err instanceof ApiError && err.status === 404 ? 'not-found' : 'error'
-      })
-  },
-  { immediate: true },
-)
+function loadLocation() {
+  if (!isValidId.value) return
+  state.value = 'loading'
+  fetchAll()
+    .then(() => (state.value = 'ready'))
+    .catch((err) => {
+      state.value = err instanceof ApiError && err.status === 404 ? 'not-found' : 'error'
+    })
+}
+watch(numericId, loadLocation, { immediate: true })
 
 // Breadcrumb con enlaces: el backend devuelve solo nombres, así que los ids
 // se reconstruyen subiendo por parentLocationId desde la lista completa.
@@ -149,7 +146,10 @@ async function handleDelete() {
       <RouterLink to="/locations" class="text-sm text-primary underline-offset-2 hover:underline">Volver a ubicaciones</RouterLink>
     </div>
 
-    <p v-else-if="state === 'error' || !detail" role="alert" class="text-sm text-destructive-ink">No se pudo cargar la ubicación.</p>
+    <div v-else-if="state === 'error' || !detail" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-destructive-ink">
+      <span>No se pudo cargar la ubicación.</span>
+      <UiButton @click="loadLocation">Reintentar</UiButton>
+    </div>
 
     <div v-else class="space-y-6">
       <header class="space-y-1">

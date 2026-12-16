@@ -102,7 +102,10 @@ const field = 'min-h-[44px] w-full rounded-md border border-border bg-background
       <h2 id="garantias" class="font-display text-base font-semibold text-foreground">Garantías</h2>
       <UiButton @click="openForm">Registrar garantía</UiButton>
     </div>
-    <p v-if="listError" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ listError }}</p>
+    <div v-if="listError" role="alert" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ listError }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
     <UiLoading v-if="!items && !listError">Cargando garantías…</UiLoading>
     <p v-else-if="items && items.length === 0" class="text-sm text-muted-foreground">Sin garantías registradas.</p>
     <ul v-else-if="items" class="space-y-2">

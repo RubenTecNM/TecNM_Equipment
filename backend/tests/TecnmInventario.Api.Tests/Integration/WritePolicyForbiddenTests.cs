@@ -50,6 +50,11 @@ public sealed class WritePolicyForbiddenTests : MaintenanceTestBase
         { "PUT", "/api/inventory-sessions/1/records/1/adjustment" },
         // Códigos de la CLI y listado de usuarios (solo ADMIN: users.view)
         { "POST", "/api/cli/codes" },
+        // Asignaciones y vales de resguardo (assignments.manage)
+        { "POST", "/api/assets/1/assignments" },
+        { "POST", "/api/assets/1/assignments/1/return" },
+        { "POST", "/api/assets/1/assignments/1/vouchers" },
+        { "POST", "/api/custody-vouchers/1/scan" },
         // Disposals (assets.delete)
         { "POST", "/api/disposals" },
         // BulkImport (assets.create)
@@ -57,6 +62,19 @@ public sealed class WritePolicyForbiddenTests : MaintenanceTestBase
         { "POST", "/api/bulk-import/assets/commit" },
         { "POST", "/api/bulk-import/assets/ai/jobs" },
     };
+
+    [DockerTheory]
+    [InlineData("/api/assets/1/assignments")]
+    [InlineData("/api/assets/1/assignments/1/return")]
+    public async Task Tecnico_tiene_assignments_manage_para_asignar_y_devolver(string path)
+    {
+        await using var env = await CreateEnvAsync();
+        var (token, _) = await env.CreateUserAsync("wpf_tecnico", "TECNICO");
+
+        var response = await env.SendAsync(HttpMethod.Post, path, new { }, token);
+
+        Assert.NotEqual(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 
     [DockerTheory]
     [MemberData(nameof(WriteEndpoints))]

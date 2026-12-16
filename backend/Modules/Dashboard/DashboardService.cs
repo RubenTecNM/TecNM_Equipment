@@ -106,6 +106,9 @@ public sealed class DashboardService
         var licensesSoon = await _context.SoftwareLicenses
             .CountAsync(l => l.ValidUntil >= today && l.ValidUntil <= limit, ct);
 
+        var vouchersPending = await _context.CustodyVouchers
+            .CountAsync(v => v.Status == CustodyVoucherStatusCodes.Pendiente, ct);
+
         return new GetDashboardSummaryResponse(
             TotalAssets: byStatus.Where(s => s.Code != AssetStatusCodes.DadoDeBaja).Sum(s => s.Count),
             AssetsByStatus: byStatus.OrderByDescending(s => s.Count).ToList(),
@@ -116,6 +119,7 @@ public sealed class DashboardService
             AssetsByLocation: byLocation,
             LicensesExpired: licensesExpired,
             LicensesExpiringSoon: licensesSoon,
+            CustodyVouchersPending: vouchersPending,
             WindowDays: WindowDays,
             GeneratedAt: now);
     }

@@ -5,7 +5,7 @@ import { ApiError } from '../../../shared/api/http'
 import UiButton from '../../../shared/components/UiButton.vue'
 import { useAuth } from '../../../shared/hooks/useAuth'
 import { can } from '../../../shared/utils/permissions'
-import { formatDate } from '../../../shared/utils/format'
+import { formatDate, formatNumber } from '../../../shared/utils/format'
 import { incidentsApi } from '../api'
 import StatusChip from '../components/StatusChip.vue'
 import UiLoading from '../../../shared/components/UiLoading.vue'
@@ -63,28 +63,26 @@ onMounted(() => {
 
 // Respuestas viejas se descartan: solo cuenta la última petición.
 let requestId = 0
-watch(
-  [filters, page],
-  () => {
-    if (!viewGranted.value) return
-    const current = ++requestId
-    incidentsApi
-      .list(filters.value, page.value)
-      .then((listResult) => {
-        if (current !== requestId) return
-        error.value = ''
-        result.value = listResult
-      })
-      .catch((err) => {
-        if (current !== requestId) return
-        error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar los incidentes.'
-      })
-      .finally(() => {
-        if (current === requestId) loading.value = false
-      })
-  },
-  { immediate: true },
-)
+function load() {
+  if (!viewGranted.value) return
+  const current = ++requestId
+  error.value = ''
+  incidentsApi
+    .list(filters.value, page.value)
+    .then((listResult) => {
+      if (current !== requestId) return
+      error.value = ''
+      result.value = listResult
+    })
+    .catch((err) => {
+      if (current !== requestId) return
+      error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar los incidentes.'
+    })
+    .finally(() => {
+      if (current === requestId) loading.value = false
+    })
+}
+watch([filters, page], load, { immediate: true })
 
 function clearFilters() {
   search.value = ''
@@ -116,7 +114,7 @@ const selectClass = 'min-h-[44px] w-full cursor-pointer rounded-md border border
           <p class="mt-1 text-sm text-muted-foreground">Fallas técnicas registradas sobre un equipo, hasta que quedan resueltas.</p>
         </div>
         <span v-if="result" role="status" class="text-sm text-muted-foreground">
-          {{ result.totalCount }} incidente{{ result.totalCount === 1 ? '' : 's' }}
+          {{ formatNumber(result.totalCount) }} incidente{{ result.totalCount === 1 ? '' : 's' }}
         </span>
       </header>
 
@@ -172,7 +170,10 @@ const selectClass = 'min-h-[44px] w-full cursor-pointer rounded-md border border
         <UiButton v-if="hasFilters" class="mt-3" @click="clearFilters">Limpiar filtros</UiButton>
       </form>
 
-      <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+      <div v-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+        <span>{{ error }}</span>
+        <UiButton :disabled="loading" @click="load">Reintentar</UiButton>
+      </div>
 
       <UiLoading v-if="loading && !result">Cargando incidentes…</UiLoading>
 
@@ -188,12 +189,12 @@ const selectClass = 'min-h-[44px] w-full cursor-pointer rounded-md border border
           <thead>
             <tr class="border-b border-border bg-muted">
               <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Incidente</th>
-              <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Activo</th>
-              <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Prioridad</th>
+              <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground md:table-cell">Activo</th>
+              <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground lg:table-cell">Prioridad</th>
               <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Estado</th>
-              <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Reportado por</th>
-              <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Asignado a</th>
-              <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Fecha</th>
+              <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground lg:table-cell">Reportado por</th>
+              <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground lg:table-cell">Asignado a</th>
+              <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground md:table-cell">Fecha</th>
             </tr>
           </thead>
           <tbody>
@@ -203,15 +204,19 @@ const selectClass = 'min-h-[44px] w-full cursor-pointer rounded-md border border
                   {{ incident.title }}
                 </RouterLink>
                 <p class="text-xs text-muted-foreground">{{ incident.typeName }}</p>
+                <!-- En móvil, activo y prioridad van bajo el título (las columnas se ocultan). -->
+                <p class="mt-1 text-xs text-muted-foreground md:hidden">
+                  {{ incident.assetInventoryCode }} · {{ incident.priorityName }} · {{ formatDate(incident.reportedAt) }}
+                </p>
               </td>
-              <td class="px-4 py-3">
+              <td class="hidden px-4 py-3 md:table-cell">
                 <AssetTag :code="incident.assetInventoryCode" :to="`/assets/${incident.assetId}`" />
               </td>
-              <td class="px-4 py-3 text-secondary">{{ incident.priorityName }}</td>
+              <td class="hidden px-4 py-3 text-secondary lg:table-cell">{{ incident.priorityName }}</td>
               <td class="px-4 py-3"><StatusChip :status-code="incident.statusCode" :status-name="incident.statusName" /></td>
-              <td class="px-4 py-3 text-secondary">{{ incident.reportedByUsername }}</td>
-              <td class="px-4 py-3 text-secondary">{{ incident.assignedToUsername ?? '—' }}</td>
-              <td class="px-4 py-3 text-secondary">{{ formatDate(incident.reportedAt) }}</td>
+              <td class="hidden px-4 py-3 text-secondary lg:table-cell">{{ incident.reportedByUsername }}</td>
+              <td class="hidden px-4 py-3 text-secondary lg:table-cell">{{ incident.assignedToUsername ?? '—' }}</td>
+              <td class="hidden px-4 py-3 text-secondary md:table-cell">{{ formatDate(incident.reportedAt) }}</td>
             </tr>
           </tbody>
         </table>

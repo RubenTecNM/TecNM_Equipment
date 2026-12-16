@@ -139,8 +139,8 @@ public sealed class Fase4c1SoftDeleteReproTests : PostgresTestBase
 
         var assetId = await db.ScalarAsync<long>($"""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD4C1-D2-A1', at.asset_type_id, s.asset_status_id, {locationId}
+                (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD4C1-D2-A1', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, {locationId}
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -177,8 +177,8 @@ public sealed class Fase4c1SoftDeleteReproTests : PostgresTestBase
             """);
 
         var assetId = await db.ScalarAsync<long>("""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id)
-            SELECT 'SD4C1-D3-A1', at.asset_type_id, s.asset_status_id
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id)
+            SELECT 'SD4C1-D3-A1', inventario.generic_model_id(at.asset_type_id), s.asset_status_id
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -220,8 +220,8 @@ public sealed class Fase4c1SoftDeleteReproTests : PostgresTestBase
             """);
 
         var assetId = await db.ScalarAsync<long>("""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id)
-            SELECT 'SD4C2-A1-A1', at.asset_type_id, s.asset_status_id
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id)
+            SELECT 'SD4C2-A1-A1', inventario.generic_model_id(at.asset_type_id), s.asset_status_id
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -291,8 +291,8 @@ public sealed class Fase4c1SoftDeleteReproTests : PostgresTestBase
             """);
 
         var assetId = await db.ScalarAsync<long>("""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id)
-            SELECT 'SD4C2-A3-A1', at.asset_type_id, s.asset_status_id
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id)
+            SELECT 'SD4C2-A3-A1', inventario.generic_model_id(at.asset_type_id), s.asset_status_id
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -332,8 +332,8 @@ public sealed class Fase4c1SoftDeleteReproTests : PostgresTestBase
             """);
 
         var assetId = await db.ScalarAsync<long>("""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD4C2-A4-A1', at.asset_type_id, s.asset_status_id, 1
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD4C2-A4-A1', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, 1
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -460,8 +460,8 @@ public sealed class Fase4c1SoftDeleteReproTests : PostgresTestBase
     {
         var inventoryCode = $"SD4C1-{Guid.NewGuid():N}"[..20];
         var assetId = await db.ScalarAsync<long>($"""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id, created_by)
-            SELECT '{inventoryCode}', at.asset_type_id, st.asset_status_id, 1
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id, created_by)
+            SELECT '{inventoryCode}', inventario.generic_model_id(at.asset_type_id), st.asset_status_id, 1
             FROM inventario.asset_types at, inventario.asset_statuses st
             WHERE at.code = 'PC' AND st.code = '{AssetStatusCodes.ConFalla}'
             RETURNING asset_id

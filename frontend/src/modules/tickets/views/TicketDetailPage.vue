@@ -63,29 +63,28 @@ async function load() {
 const timelineLabel = (code: string) => `Pasó a «${statusLabel(code as TicketStatus, isRequester.value)}»`
 
 // Tiempos de atención: abierto (o lo que tardó en resolverse) y cuánto tardó en tener técnico.
+// Un ticket cancelado no guarda fecha de cierre: no se muestra un tiempo que seguiría corriendo.
 const durations = computed(() => {
   if (!ticket.value) return null
   const assigned = events.value ? firstAssignment(events.value) : undefined
+  const closed = ticket.value.resolvedAt ?? ticket.value.closedAt
   return {
-    open: formatDuration(ticket.value.createdAt, ticket.value.resolvedAt ?? ticket.value.closedAt),
+    open: ticket.value.status === 'CANCELADO' && !closed ? null : formatDuration(ticket.value.createdAt, closed),
     toAssign: assigned ? formatDuration(ticket.value.createdAt, assigned.at) : ticket.value.assignedToName ? '—' : 'Aún sin técnico',
   }
 })
 
-watch(
-  numericId,
-  () => {
-    if (!isValidId.value) return
-    state.value = 'loading'
-    load()
-      .then(() => (state.value = 'ready'))
-      .catch((err) => {
-        // Un ticket ajeno también responde 404: no se distingue de uno inexistente.
-        state.value = err instanceof ApiError && err.status === 404 ? 'not-found' : 'error'
-      })
-  },
-  { immediate: true },
-)
+function loadTicket() {
+  if (!isValidId.value) return
+  state.value = 'loading'
+  load()
+    .then(() => (state.value = 'ready'))
+    .catch((err) => {
+      // Un ticket ajeno también responde 404: no se distingue de uno inexistente.
+      state.value = err instanceof ApiError && err.status === 404 ? 'not-found' : 'error'
+    })
+}
+watch(numericId, loadTicket, { immediate: true })
 
 onMounted(() => {
   ticketsApi.catalogs().then((c) => (catalogs.value = c)).catch(() => (catalogs.value = null))
@@ -140,7 +139,10 @@ async function cancelTicket() {
       <RouterLink to="/tickets" class="text-sm text-primary underline-offset-2 hover:underline">Volver a tickets</RouterLink>
     </div>
 
-    <p v-else-if="state === 'error' || !ticket" role="alert" class="text-sm text-destructive-ink">No se pudo cargar el ticket.</p>
+    <div v-else-if="state === 'error' || !ticket" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-destructive-ink">
+      <span>No se pudo cargar el ticket.</span>
+      <UiButton @click="loadTicket">Reintentar</UiButton>
+    </div>
 
     <div v-else class="space-y-5">
       <header class="space-y-2">
@@ -236,7 +238,11 @@ async function cancelTicket() {
               </UiField>
               <UiField v-if="ticket.locationName" label="Ubicación" :value="ticket.locationName" />
               <UiField v-if="ticket.closedAt" label="Cerrado" :value="formatDate(ticket.closedAt)" />
-              <UiField :label="ticket.resolvedAt || ticket.closedAt ? 'Se atendió en' : 'Lleva abierto'" :value="durations?.open" />
+              <UiField
+                v-if="durations?.open"
+                :label="ticket.resolvedAt || ticket.closedAt ? 'Se atendió en' : 'Lleva abierto'"
+                :value="durations.open"
+              />
               <UiField label="Tardó en asignarse" :value="durations?.toAssign" />
               <UiField v-if="ticket.incidentId !== null && !ticket.canManage" label="Incidente técnico">
                 <RouterLink

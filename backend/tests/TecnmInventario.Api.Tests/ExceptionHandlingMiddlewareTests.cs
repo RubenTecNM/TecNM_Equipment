@@ -29,6 +29,18 @@ public class ExceptionHandlingMiddlewareTests
         return (context.Response.StatusCode, await reader.ReadToEndAsync());
     }
 
+    [Fact]
+    public async Task Conflicto_y_limite_de_negocio_dan_409_y_429_con_su_mensaje()
+    {
+        var (conflict, conflictBody) = await InvokeAsync(new ConflictException("Ya tienes abierto el ticket #7."));
+        Assert.Equal(409, conflict);
+        Assert.Contains("Ya tienes abierto el ticket #7.", conflictBody);
+
+        var (limit, limitBody) = await InvokeAsync(new Api.Common.Security.TooManyRequestsException(TimeSpan.FromMinutes(2), "Máximo alcanzado."));
+        Assert.Equal(429, limit);
+        Assert.Contains("Máximo alcanzado.", limitBody);
+    }
+
     [Theory]
     [InlineData("23505", 409)]
     [InlineData("23503", 400)]

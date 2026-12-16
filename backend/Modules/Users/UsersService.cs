@@ -5,6 +5,7 @@ using TecnmInventario.Api.Common.Audit;
 using TecnmInventario.Api.Common.Authorization;
 using TecnmInventario.Api.Common.Behaviors;
 using TecnmInventario.Api.Common.Errors;
+using TecnmInventario.Api.Common.Notifications;
 using TecnmInventario.Api.Common.Pagination;
 using TecnmInventario.Api.Common.Security;
 using TecnmInventario.Api.Core.Entities;
@@ -26,6 +27,7 @@ public sealed class UsersService
     private readonly ICurrentUserService _currentUser;
     private readonly ITransactionHooks _hooks;
     private readonly IMemoryCache _cache;
+    private readonly INotifier? _notifier;
 
     public const string AdminRole = "ADMIN";
 
@@ -44,7 +46,8 @@ public sealed class UsersService
         ILogger<UsersService> logger,
         ICurrentUserService currentUser,
         ITransactionHooks hooks,
-        IMemoryCache cache)
+        IMemoryCache cache,
+        INotifier? notifier = null)
     {
         _context = context;
         _rolePermissions = rolePermissions;
@@ -57,6 +60,7 @@ public sealed class UsersService
         _currentUser = currentUser;
         _hooks = hooks;
         _cache = cache;
+        _notifier = notifier;
     }
 
     
@@ -206,6 +210,16 @@ public sealed class UsersService
                 person.FirstNames, person.PaternalLastName, emails[0], emails, subject, cancellationToken)
                 ?? throw new BusinessRuleViolationException(
                     "No se pudo crear la cuenta: hay una cuenta inactiva o eliminada con ese correo o usuario, o el usuario derivado del correo no es válido.");
+
+            if (_notifier is not null)
+            await _notifier.AddAsync(
+                NotificationTypes.UserImported,
+                new NotificationContext(_currentUser.UserId),
+                "Nuevo usuario importado",
+                $"{FullName(person)} ({created.Email})",
+                "/users",
+                cancellationToken);
+
             return new ImportDirectoryUserResponse(created.UserId, FullName(person), created.Email, true);
         }, cancellationToken);
     }
@@ -289,6 +303,15 @@ public sealed class UsersService
             await _context.SaveChangesAsync(cancellationToken);
             await _context.Entry(user).ReloadAsync(cancellationToken);
             await _auditLog.LogAsync("app_users", user.UserId, "UPDATE", before, new { Role = role.Code, user.Version }, cancellationToken);
+
+            if (_notifier is not null)
+            await _notifier.AddAsync(
+                NotificationTypes.UserRoleChanged,
+                new NotificationContext(_currentUser.UserId),
+                "Cambio de rol",
+                $"{user.Username}: {before.Role} → {role.Code}",
+                "/users",
+                cancellationToken);
 
             // La sesión abierta de esa persona trae el rol viejo en el JWT: que la validación de sesión lo
             // note ya (401 → refresh con el rol nuevo) y no al vencer su caché de 30 s.

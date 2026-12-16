@@ -19,6 +19,8 @@ export interface DashboardSummary {
   assetsByLocation: CountItem[]
   licensesExpired: number
   licensesExpiringSoon: number
+  // Vales de resguardo sin firmar.
+  custodyVouchersPending: number
   windowDays: number
   generatedAt: string
 }

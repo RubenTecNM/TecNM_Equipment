@@ -5,6 +5,7 @@ using TecnmInventario.Api.Common.Behaviors;
 using TecnmInventario.Api.Common.Deletion;
 using TecnmInventario.Api.Common.Domain;
 using TecnmInventario.Api.Common.Errors;
+using TecnmInventario.Api.Common.Notifications;
 using TecnmInventario.Api.Common.Pagination;
 using TecnmInventario.Api.Common.Persistence;
 using TecnmInventario.Api.Common.Security;
@@ -26,6 +27,7 @@ public sealed class IncidentsService
     private readonly ISoftDeleteAuditor _softDeleteAuditor;
     private readonly IValidationRunner _validation;
     private readonly ITransactionRunner _transactions;
+    private readonly INotifier? _notifier;
 
     public IncidentsService(
         TecnmInventarioDbContext context,
@@ -35,7 +37,8 @@ public sealed class IncidentsService
         IAssetStatusChanger assetStatusChanger,
         ISoftDeleteAuditor softDeleteAuditor,
         IValidationRunner validation,
-        ITransactionRunner transactions)
+        ITransactionRunner transactions,
+        INotifier? notifier = null)
     {
         _context = context;
         _currentUser = currentUser;
@@ -45,6 +48,7 @@ public sealed class IncidentsService
         _softDeleteAuditor = softDeleteAuditor;
         _validation = validation;
         _transactions = transactions;
+        _notifier = notifier;
     }
 
     private const string ResolvePermission = "incidents.resolve";
@@ -115,7 +119,18 @@ public sealed class IncidentsService
             newData: new { AssignedTo = technician.UserId, AssignedToUsername = technician.Username },
             cancellationToken);
 
+        var recipients = _notifier is null ? [] : await _notifier.AddAsync(
+            NotificationTypes.IncidentAssigned,
+            new NotificationContext(userId, IncidentId: incident.IncidentId, AssetId: incident.AssetId),
+            "Te asignaron un incidente",
+            incident.Title,
+            $"/incidents/{incident.IncidentId}",
+            cancellationToken,
+            ownTransaction: true);
+
         await transaction.CommitAsync(cancellationToken);
+        if (_notifier is not null && recipients.Count > 0)
+            await _notifier.NudgeAsync(recipients, CancellationToken.None);
 
         return new AssignIncidentResponse(
             incident.IncidentId, technician.UserId, technician.Username, incident.Version);
@@ -202,7 +217,18 @@ public sealed class IncidentsService
             },
             cancellationToken);
 
+        var recipients = _notifier is null ? [] : await _notifier.AddAsync(
+            NotificationTypes.IncidentCreated,
+            new NotificationContext(userId, IncidentId: incident.IncidentId, AssetId: incident.AssetId),
+            "Incidente reportado en tu equipo",
+            incident.Title,
+            $"/incidents/{incident.IncidentId}",
+            cancellationToken,
+            ownTransaction: true);
+
         await transaction.CommitAsync(cancellationToken);
+        if (_notifier is not null && recipients.Count > 0)
+            await _notifier.NudgeAsync(recipients, CancellationToken.None);
 
         return new CreateIncidentResponse(
             incident.IncidentId,
@@ -422,7 +448,7 @@ public sealed class IncidentsService
         if (query.AssetTypeId.HasValue)
         {
             var typeId = query.AssetTypeId.Value;
-            incidents = incidents.Where(i => i.Asset.AssetTypeId == typeId);
+            incidents = incidents.Where(i => i.Asset.Model.AssetTypeId == typeId);
         }
 
         var totalCount = await incidents.CountAsync(cancellationToken);
@@ -603,7 +629,18 @@ public sealed class IncidentsService
             },
             cancellationToken);
 
+        var recipients = _notifier is null ? [] : await _notifier.AddAsync(
+            NotificationTypes.IncidentResolved,
+            new NotificationContext(userId, IncidentId: incident.IncidentId, AssetId: incident.AssetId),
+            "Incidente resuelto",
+            incident.Title,
+            $"/incidents/{incident.IncidentId}",
+            cancellationToken,
+            ownTransaction: true);
+
         await transaction.CommitAsync(cancellationToken);
+        if (_notifier is not null && recipients.Count > 0)
+            await _notifier.NudgeAsync(recipients, CancellationToken.None);
 
         return new ResolveIncidentResponse(
             incident.IncidentId,
@@ -711,7 +748,22 @@ public sealed class IncidentsService
             newData: new { Status = command.NewStatusCode, command.Reason, AssetStatusAfter = finalAssetStatus },
             cancellationToken);
 
+        IReadOnlyList<long> recipients = [];
+        if (startsRepair && _notifier is not null)
+        {
+            recipients = await _notifier.AddAsync(
+                NotificationTypes.IncidentStatus,
+                new NotificationContext(userId, IncidentId: incident.IncidentId, AssetId: incident.AssetId),
+                "Tu equipo está en reparación",
+                incident.Title,
+                $"/incidents/{incident.IncidentId}",
+                cancellationToken,
+                ownTransaction: true);
+        }
+
         await transaction.CommitAsync(cancellationToken);
+        if (_notifier is not null && recipients.Count > 0)
+            await _notifier.NudgeAsync(recipients, CancellationToken.None);
 
         return new UpdateIncidentStatusResponse(
             incident.IncidentId, command.NewStatusCode, finalAssetStatus, incident.Version);

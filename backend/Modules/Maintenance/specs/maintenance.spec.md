@@ -114,3 +114,9 @@ CHECK `ck_maintenance_records_*`. `maintenance_types`: PREVENTIVO, CORRECTIVO.
 - [x] La baja del activo respeta el mantenimiento en curso y cancela los programados
 - [ ] Correctivo que resuelve su incidente en un paso (pendiente: `plans/pendientes-backend.md`)
 - [ ] Recordatorios por correo (backlog)
+
+## Vale de resguardo al completar (specs/vale-resguardo.design.md)
+- Si al completar el activo vuelve a `ASIGNADO` y desde su vale vigente se instalaron o retiraron componentes,
+  en la misma transacción se cierra ese vale (firmado → `CERRADO`, pendiente → `CANCELADO`) y se crea uno
+  `PENDIENTE` (`CAMBIO_COMPONENTES`) para el mismo resguardante. Sin cambios, o si el activo queda `DISPONIBLE`,
+  no se emite vale. Cancelar un mantenimiento no emite vale. Pruebas: `CustodyVoucherMaintenanceTests`.

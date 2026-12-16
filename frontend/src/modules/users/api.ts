@@ -1,5 +1,5 @@
 import { http } from '../../shared/api/http'
-import type { AssignableRole, PagedResult, UserAccount } from './types'
+import type { AssignableRole, PagedResult, UserAccount, UserCustody } from './types'
 
 function query(params: Record<string, string | number | undefined>): string {
   const q = new URLSearchParams()
@@ -17,4 +17,7 @@ export const usersApi = {
       role,
       expectedVersion: account.version,
     }),
+  // Equipos y vales de un usuario (assets.view).
+  custody: (userId: number) => http.get<UserCustody>(`/api/users/${userId}/custody`),
+  voucherPdfPath: (voucherId: number) => `/api/custody-vouchers/${voucherId}/pdf`,
 }

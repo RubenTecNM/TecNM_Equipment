@@ -11,7 +11,8 @@ import type { AssetComponentItem, CatalogItem } from '../types'
 import { confirmDialog } from '../../../shared/hooks/useConfirm'
 
 // Hardware interno del equipo (components.manage: solo ADMIN).
-const props = defineProps<{ assetId: number; disposed: boolean; componentTypes: CatalogItem[] }>()
+// Solo en mantenimiento se cambia hardware; "Eliminar" corrige una captura errónea y no depende del estado.
+const props = defineProps<{ assetId: number; disposed: boolean; inMaintenance: boolean; componentTypes: CatalogItem[] }>()
 
 const { hasPermission } = useAuth()
 const canManage = computed(() => hasPermission('components.manage'))
@@ -120,9 +121,15 @@ const field = 'min-h-[44px] w-full rounded-md border border-border bg-background
   <section v-if="canManage" aria-labelledby="componentes" class="rounded-lg border border-border bg-card p-5">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 id="componentes" class="font-display text-base font-semibold text-foreground">Componentes</h2>
-      <UiButton v-if="!disposed" @click="openForm(null)">Agregar componente</UiButton>
+      <UiButton v-if="inMaintenance" @click="openForm(null)">Agregar componente</UiButton>
     </div>
-    <p v-if="listError" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ listError }}</p>
+    <p v-if="!disposed && !inMaintenance" class="mb-3 text-sm text-muted-foreground">
+      Para cambiar componentes, abre un mantenimiento.
+    </p>
+    <div v-if="listError" role="alert" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ listError }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
     <UiLoading v-if="!items && !listError">Cargando componentes…</UiLoading>
     <template v-else-if="items">
       <p v-if="current.length === 0" class="text-sm text-muted-foreground">
@@ -138,9 +145,11 @@ const field = 'min-h-[44px] w-full rounded-md border border-border bg-background
             </p>
           </div>
           <div v-if="!disposed" class="flex flex-wrap gap-2">
-            <UiButton :aria-label="`Editar datos de ${label(c)}`" @click="openForm(c, 'edit')">Editar</UiButton>
-            <UiButton @click="openForm(c)">Reemplazar</UiButton>
-            <UiButton :disabled="saving" @click="act(c, 'remove')">Retirar</UiButton>
+            <template v-if="inMaintenance">
+              <UiButton :aria-label="`Editar datos de ${label(c)}`" @click="openForm(c, 'edit')">Editar</UiButton>
+              <UiButton @click="openForm(c)">Reemplazar</UiButton>
+              <UiButton :disabled="saving" @click="act(c, 'remove')">Retirar</UiButton>
+            </template>
             <UiButton variant="danger" :disabled="saving" :aria-label="`Eliminar ${label(c)} (captura errónea)`" @click="act(c, 'delete')">Eliminar</UiButton>
           </div>
         </li>

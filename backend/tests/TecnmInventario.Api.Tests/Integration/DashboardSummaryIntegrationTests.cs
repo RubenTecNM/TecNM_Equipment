@@ -25,9 +25,13 @@ public sealed class DashboardSummaryIntegrationTests : PostgresTestBase
     {
         await using var db = await CreateDatabaseAsync();
         using var h = await AssetFlowsHarness.CreatePostgresAsync(db);
-        h.AddAsset(AssetStatusCodes.Disponible);
+        var toAssign = h.AddAsset(AssetStatusCodes.Disponible);
         h.AddAsset(AssetStatusCodes.Asignado);
         h.AddAsset(AssetStatusCodes.DadoDeBaja);
+        // Asignar emite un vale de resguardo pendiente.
+        await h.Assign.CreateAssetAssignmentAsync(new Api.Modules.Assets.CreateAssetAssignmentCommand(
+            toAssign.AssetId, toAssign.Version, AssetFlowsHarness.TechnicianId, 1, AssetFlowsHarness.LocationA, null, null), default);
+        h.Context.ChangeTracker.Clear();
 
         var now = DateTime.UtcNow;
         var today = DateOnly.FromDateTime(now);
@@ -57,6 +61,7 @@ public sealed class DashboardSummaryIntegrationTests : PostgresTestBase
         Assert.Equal(2, summary.AssetsByType.Sum(t => t.Count));
         Assert.Equal(2, summary.AssetsByLocation.Sum(l => l.Count));
         Assert.Equal((1, 1), (summary.LicensesExpired, summary.LicensesExpiringSoon));
+        Assert.Equal(1, summary.CustodyVouchersPending);
         Assert.All(summary.OpenIncidentsByPriority, p => Assert.Equal(0, p.Count));
         Assert.NotEmpty(summary.OpenIncidentsByPriority);
 

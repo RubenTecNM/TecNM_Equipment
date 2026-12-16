@@ -260,10 +260,10 @@ public sealed partial class AssistantOrchestrator
         ["buscar_incidentes"] = "la pantalla Incidentes", ["buscar_tickets"] = "la pantalla Tickets", ["proponer_ticket"] = "la pantalla Tickets", ["proponer_incidente"] = "la pantalla Incidentes",
         ["mantenimientos_proximos"] = "la pantalla Mantenimiento", ["resumen_inventario"] = "el dashboard", ["mis_equipos"] = "Mis equipos",
         ["buscar_manual"] = "el manual", ["carga_tecnicos"] = "la pantalla Tickets",
-        ["estadisticas_tickets"] = "la pantalla Reportes",
+        ["estadisticas_tickets"] = "la pantalla Reportes", ["buscar_usuarios"] = "la pantalla Usuarios",
     };
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"(?:la herramienta\s+)?[""`«']?\b(buscar_activos|detalle_activo|historial_activo|buscar_incidentes|buscar_tickets|proponer_ticket|proponer_incidente|mantenimientos_proximos|resumen_inventario|mis_equipos|buscar_manual|carga_tecnicos|estadisticas_tickets)\b[""`»']?")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:la herramienta\s+)?[""`«']?\b(buscar_activos|detalle_activo|historial_activo|buscar_incidentes|buscar_tickets|proponer_ticket|proponer_incidente|mantenimientos_proximos|resumen_inventario|mis_equipos|buscar_manual|carga_tecnicos|estadisticas_tickets|buscar_usuarios)\b[""`»']?")]
     private static partial System.Text.RegularExpressions.Regex ToolName();
 
     public static string HideToolNames(string answer) => ToolName().Replace(answer, m => ScreenNames[m.Groups[1].Value]);
@@ -276,6 +276,7 @@ public sealed partial class AssistantOrchestrator
         ["proponer_ticket"] = "abrir tickets desde el asistente (se abren en la pantalla Tickets)",
         ["proponer_incidente"] = "reportar incidentes desde el asistente (se reportan en la pantalla Incidentes)",
         ["carga_tecnicos"] = "la carga de trabajo de los técnicos", ["estadisticas_tickets"] = "estadísticas de tickets",
+        ["buscar_usuarios"] = "usuarios y roles",
     };
 
     // Lo que cambia por día o por rol va al final: los proveedores reutilizan (caché de prompt) el prefijo idéntico entre conversaciones.

@@ -159,8 +159,8 @@ public sealed class Fase4b1AssetSoftDeleteReproTests : PostgresTestBase
 
         var assetId = await db.ScalarAsync<long>($"""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, manufacturer_id, created_by)
-            SELECT 'SD4B2-{Guid.NewGuid():N}'::varchar(24), at.asset_type_id, st.asset_status_id, {manufacturerId}, 1
+                (inventory_code, model_id, asset_status_id, created_by)
+            SELECT 'SD4B2-{Guid.NewGuid():N}'::varchar(24), inventario.generic_model_id(at.asset_type_id, {manufacturerId}), st.asset_status_id, 1
             FROM inventario.asset_types at, inventario.asset_statuses st
             WHERE at.code = 'PC' AND st.code = '{AssetStatusCodes.Disponible}'
             RETURNING asset_id
@@ -233,8 +233,8 @@ public sealed class Fase4b1AssetSoftDeleteReproTests : PostgresTestBase
     {
         var inventoryCode = $"SD4B2-{Guid.NewGuid():N}"[..20];
         var assetId = await db.ScalarAsync<long>($"""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id, created_by)
-            SELECT '{inventoryCode}', at.asset_type_id, st.asset_status_id, 1
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id, created_by)
+            SELECT '{inventoryCode}', inventario.generic_model_id(at.asset_type_id), st.asset_status_id, 1
             FROM inventario.asset_types at, inventario.asset_statuses st
             WHERE at.code = 'PC' AND st.code = '{AssetStatusCodes.ConFalla}'
             RETURNING asset_id
@@ -261,8 +261,8 @@ public sealed class Fase4b1AssetSoftDeleteReproTests : PostgresTestBase
     {
         var inventoryCode = $"SD4B2A-{Guid.NewGuid():N}"[..20];
         var assetId = await db.ScalarAsync<long>($"""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id, created_by)
-            SELECT '{inventoryCode}', at.asset_type_id, st.asset_status_id, 1
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id, created_by)
+            SELECT '{inventoryCode}', inventario.generic_model_id(at.asset_type_id), st.asset_status_id, 1
             FROM inventario.asset_types at, inventario.asset_statuses st
             WHERE at.code = 'PC' AND st.code = '{AssetStatusCodes.Disponible}'
             RETURNING asset_id
@@ -287,8 +287,8 @@ public sealed class Fase4b1AssetSoftDeleteReproTests : PostgresTestBase
     {
         var inventoryCode = $"SD4B1-{Guid.NewGuid():N}"[..20];
         var assetId = await db.ScalarAsync<long>($"""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id, created_by)
-            SELECT '{inventoryCode}', at.asset_type_id, st.asset_status_id, 1
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id, created_by)
+            SELECT '{inventoryCode}', inventario.generic_model_id(at.asset_type_id), st.asset_status_id, 1
             FROM inventario.asset_types at, inventario.asset_statuses st
             WHERE at.code = 'PC' AND st.code = '{AssetStatusCodes.ConFalla}'
             RETURNING asset_id

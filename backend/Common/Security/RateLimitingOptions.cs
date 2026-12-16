@@ -19,6 +19,14 @@ public sealed class RateLimitingOptions
 
     public int RefreshWindowSeconds { get; set; } = 60;
 
+    /// <summary>
+    /// Altas de ticket por persona y ventana (por IP no: con NAT o Docker Desktop toda la escuela llega con la misma).
+    /// Solo frena un script, también de quien tiene tickets.manage; el límite fino es Tickets:MaxPerUserPerDay.
+    /// </summary>
+    public int TicketCreatePermitLimit { get; set; } = 20;
+
+    public int TicketCreateWindowSeconds { get; set; } = 3600;
+
     /// <summary>Fallos de login permitidos por identificador dentro de la ventana.</summary>
     public int AccountMaxFailures { get; set; } = 5;
 

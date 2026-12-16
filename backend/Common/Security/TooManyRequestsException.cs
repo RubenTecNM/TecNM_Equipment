@@ -15,5 +15,12 @@ public sealed class TooManyRequestsException : Exception
         RetryAfter = retryAfter;
     }
 
+    /// <summary>Límite de negocio (no de seguridad): el mensaje sí explica qué pasó.</summary>
+    public TooManyRequestsException(TimeSpan retryAfter, string message)
+        : base(message)
+    {
+        RetryAfter = retryAfter;
+    }
+
     public TimeSpan RetryAfter { get; }
 }

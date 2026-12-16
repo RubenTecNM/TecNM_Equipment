@@ -50,6 +50,13 @@ export function formatRelative(iso: string | null | undefined, now = Date.now())
   return relativeFormat.format(Math.round(hours / 24), 'day')
 }
 
+const numberFormat = new Intl.NumberFormat('es-MX')
+
+// Cantidades con separador de miles (79927 -> 79,927).
+export function formatNumber(value: number): string {
+  return Number.isFinite(value) ? numberFormat.format(value) : '—'
+}
+
 // Tamaño de archivo para evidencias (límite del backend: 5 MB).
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '—'

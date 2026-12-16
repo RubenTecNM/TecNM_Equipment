@@ -2,6 +2,7 @@ import { http } from '../../shared/api/http'
 import type {
   AssetOsItem,
   AssetAssignment,
+  CustodyVoucher,
   AssetComponentItem,
   AssetSoftwareItem,
   SoftwareOption,
@@ -74,6 +75,30 @@ export const assetsApi = {
       `/api/assets/${assetId}/assignments/${assignmentId}/return?expectedVersion=${expectedVersion}`,
       {},
     )
+  },
+  vouchers(assetId: number, assignmentId: number) {
+    return http.get<CustodyVoucher[]>(`/api/assets/${assetId}/assignments/${assignmentId}/vouchers`)
+  },
+  issueVoucher(assetId: number, assignmentId: number) {
+    return http.post<CustodyVoucher>(`/api/assets/${assetId}/assignments/${assignmentId}/vouchers`, {})
+  },
+  myVouchers() {
+    return http.get<CustodyVoucher[]>('/api/custody-vouchers/mine')
+  },
+  voucherPdfPath(voucherId: number) {
+    return `/api/custody-vouchers/${voucherId}/pdf`
+  },
+  signVoucher(v: CustodyVoucher, signaturePngBase64: string) {
+    return http.post<CustodyVoucher>(`/api/custody-vouchers/${v.custodyVoucherId}/sign`, {
+      expectedVersion: v.version,
+      signaturePngBase64,
+    })
+  },
+  uploadVoucherScan(v: CustodyVoucher, file: File) {
+    const form = new FormData()
+    form.append('expectedVersion', String(v.version))
+    form.append('file', file)
+    return http.postForm<CustodyVoucher>(`/api/custody-vouchers/${v.custodyVoucherId}/scan`, form)
   },
   users(search?: string) {
     return http.get<UserItem[]>(`/api/users${buildQuery({ search })}`)

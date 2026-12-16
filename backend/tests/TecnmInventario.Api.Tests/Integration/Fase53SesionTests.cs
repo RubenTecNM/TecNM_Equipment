@@ -174,7 +174,7 @@ public sealed class Fase53SesionTests : PostgresTestBase
             new HttpContextAccessor { HttpContext = new DefaultHttpContext() }, Options.Create(new AuthOptions()));
         var handler = new AuthService(
             context, null!, null!, issuer, null!, Options.Create(new AuthOptions()), NullLogger<AuthService>.Instance, null!, null!, null!, cookies,
-            TestRunners.NoValidators, TestRunners.Inline);
+            TestRunners.NoValidators, TestRunners.Inline, null!);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => handler.RefreshSessionAsync(new RefreshSessionCommand(), CancellationToken.None));

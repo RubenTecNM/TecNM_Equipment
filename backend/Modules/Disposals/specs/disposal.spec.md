@@ -33,7 +33,7 @@ Body del POST: `assetId`, `disposalReasonId`, `folio` (obligatorio, ≤ 100,
 PDF firmado que se adjunta después de registrar la baja
 (`documents.owner_type = 'ASSET_DISPOSAL'`, `owner_id = asset_disposal_id`,
 permiso `assets.delete`). El sistema no genera el PDF.
-`asset_disposals.act_document_path` no se usa (el acta vive en `documents`).
+El acta vive en `documents` (`asset_disposals.act_document_path` se quitó en `normalize-3nf.sql`).
 
 ## Frontend
 

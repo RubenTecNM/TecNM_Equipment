@@ -93,7 +93,7 @@ El simulador de desarrollo (`DevStub`) también responde `GET /api/modules/users
   central (cerrar sesión en LoginControl o excluir al usuario cierra también el inventario).
 - LoginControl no disponible (error de red, timeout u otro estado: 5xx, 429…) → NO se revoca: la sesión se conserva
   hasta su vencimiento central (`cexp`, = `central_session_expires_at`) con un aviso en el log; ya vencida, se deniega
-  sin revocar. No hay cuenta de emergencia: quien no tenga sesión abierta no entra mientras LoginControl esté caído.
+  sin revocar. Mientras LoginControl esté caído solo entra el administrador local con su contraseña (abajo).
 - Un "vigente" (o "no disponible") se recuerda 60 s por `sessionId` (`CentralSessionValidator`): un cierre central
   tarda hasta 60 s y una caída no se consulta en cada petición.
 
@@ -105,12 +105,26 @@ El simulador de desarrollo (`DevStub`) también responde `GET /api/modules/users
 sin el código. La CLI `tecnm` (en el servidor) lo canjea con un `UPDATE ... WHERE used_at IS NULL AND expires_at > now() ... RETURNING`
 que exige usuario activo con rol ADMIN y audita el uso (UPDATE); rechazo genérico si falla. La SPA lo ofrece en Perfil.
 
-## Administrador local (solo sin LoginControl)
+## Administrador local con contraseña (respaldo)
+
+`POST /api/auth/local-login` `{password}` abre la sesión de `admin:local`. No hay contraseña para ninguna otra cuenta.
+
+- Se permite si LoginControl **no está configurado** o **no responde** (`LocalAdminAccess`: `GET {BaseUrl}`; red, 5 s de espera o
+  5xx = no responde; se recuerda 30 s). Si responde → 400, y cada petición y refresh de una sesión local abierta → 401.
+- `GET /api/auth/providers` añade `localAdmin`: la cuenta tiene contraseña y ahora se puede usar. Sin eso la pantalla no la ofrece.
+- La contraseña (mínimo 12) se fija o quita en el servidor: `tecnm admin password [remove --yes]` (menú 8). En la base solo queda
+  PBKDF2-SHA256 con sal, 600,000 vueltas. Cambiarla revoca los refresh; un JWT ya emitido dura hasta 15 minutos.
+- 5 fallos desde una IP, o 20 en total, en 15 minutos → bloqueo, también con la contraseña correcta. Se cuentan en `audit_log`
+  (`LocalLogin: failed`), uno a la vez. En Docker Desktop (Windows) todas las personas llegan con la misma IP, así que ahí 5 fallos
+  de cualquiera bloquean a todas; el enlace de `tecnm` (opción E) sigue sirviendo mientras LoginControl no esté configurado.
+- La sesión local, por contraseña o por enlace, dura 1 hora como máximo: renovar no la alarga.
+
+## Administrador local por enlace (solo sin LoginControl)
 
 `GET /api/auth/local-admin?code=` abre la sesión de la cuenta `admin:local` con un código de 64 hex, de un solo uso y 1 minuto, que
 solo crea la CLI en el servidor (`tecnm` → Admin; inserta la cuenta la primera vez y el hash en `cli_auth_codes`). Se audita la
-creación y el uso. Si `Auth:LoginControl` está configurado se rechaza el enlace (`local_bloqueado`) y también cada petición y cada
-refresh de una sesión local que siguiera abierta. Código inválido, usado o vencido → `local_vencido`.
+creación y el uso. Si `Auth:LoginControl` está configurado se rechaza el enlace (`local_bloqueado`), y también cada petición y cada
+refresh de una sesión local abierta mientras LoginControl responda. Código inválido, usado o vencido → `local_vencido`.
 
 ## Entradas de prueba (solo desarrollo)
 
@@ -132,14 +146,15 @@ por correo que abre `/api/modules/dev-launch?email=...` (recorrido completo tick
 ## Datos
 
 - `app_users` (user_id, username, email, first_name, last_name, role_id, status, `auth_source`='sso', auditoría +
-  soft-delete). `password_hash` (siempre NULL), `welcome_seen` y `user_permission_grants` quedan sin uso.
+  soft-delete). `password_hash` (NULL salvo en `admin:local`, con `auth_source`='password'), `welcome_seen` y `user_permission_grants` quedan sin uso.
 - `refresh_tokens` (con sesión central), `user_external_logins` (solo `logincontrol`)
 - `roles` (ADMIN, TECNICO, USUARIO_GENERAL) ↔ `permissions` vía `role_permissions`
 - `audit_log` registra acciones relevantes (inmutable)
 
 ## Criterios de aceptación
 
-- [ ] Solo `/auth/remote-login` abre sesión; no existen login por contraseña, registro ni login directo Google/Microsoft
+- [ ] Solo `/auth/remote-login` abre sesión (salvo `admin:local`); no existen registro ni login directo Google/Microsoft
+- [x] Contraseña de `admin:local`: rechazada con LoginControl en línea, bloqueo tras 5 fallos, 1 hora, sobrevive a `tecnm update`
 - [ ] Rol por `Auth:AdminEmails` en cada login (sube y baja, auditado); TECNICO asignado por un ADMIN se respeta
 - [ ] Dominio fuera de `Auth:AllowedEmailDomains` → `central_sin_acceso`
 - [ ] Sesión central revocada → la siguiente petición da 401 y se revocan los refresh tokens

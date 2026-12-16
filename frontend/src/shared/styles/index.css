@@ -49,6 +49,8 @@
   --color-state-available: #00a07a;
   --color-state-assigned: #2457ff;
   --color-state-maintenance: #f0a000;
+  /* Texto sobre el ámbar de mantenimiento: oscuro fijo, también en modo oscuro (contraste AA). */
+  --color-on-maintenance: #0c1a47;
   --color-state-fault: #e0244e;
   --color-state-disposed: #8490ad;
 

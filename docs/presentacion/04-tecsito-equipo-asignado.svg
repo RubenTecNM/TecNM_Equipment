@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Tecsito cuando la persona tiene un equipo asignado: flujo mis_equipos y alcance por rol">
+  <defs>
+    <style>
+      .hd    { font-size:16px; font-weight:700; fill:#ffffff; }
+      .hd-s  { font-size:12px; fill:#ffffff; opacity:.85; }
+      .step  { font-size:13px; fill:#0f172a; font-weight:600; }
+      .step-s{ font-size:12px; fill:#475569; }
+      .item  { font-size:13.5px; fill:#14532d; }
+      .item-n{ font-size:13.5px; fill:#7f1d1d; }
+      .mono  { font-family:Consolas, "Courier New", monospace; font-size:12.5px; fill:#14532d; }
+    </style>
+    <marker id="f" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="#94a3b8"/></marker>
+  </defs>
+
+  <!-- Flujo -->
+  <text x="20" y="18" style="font-size:12px;font-weight:700;letter-spacing:.08em;fill:#64748b">EL CAMINO NUEVO: «MI EQUIPO»</text>
+
+  <rect x="20" y="30" width="250" height="96" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="step" x="36" y="60">La persona pregunta</text>
+  <text class="step-s" x="36" y="82">«¿cuál es mi equipo?»</text>
+  <text class="step-s" x="36" y="100">«¿ya arreglaron mi laptop?»</text>
+  <text class="step-s" x="36" y="118">«¿quién me atiende?»</text>
+  <path d="M270 78 H300" stroke="#94a3b8" stroke-width="2" marker-end="url(#f)"/>
+
+  <rect x="310" y="30" width="250" height="96" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="step" x="326" y="60">Herramienta «mis equipos»</text>
+  <text class="step-s" x="326" y="82">no exige permiso extra:</text>
+  <text class="step-s" x="326" y="100">devuelve solo lo propio</text>
+  <text class="step-s" x="326" y="118">(asignaciones vigentes)</text>
+  <path d="M560 78 H590" stroke="#94a3b8" stroke-width="2" marker-end="url(#f)"/>
+
+  <rect x="600" y="30" width="250" height="96" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="step" x="616" y="60">La API consulta</text>
+  <text class="step-s" x="616" y="82">activos asignados: estado,</text>
+  <text class="step-s" x="616" y="100">ubicación y desde cuándo</text>
+  <text class="step-s" x="616" y="118">+ sus tickets</text>
+  <path d="M850 78 H880" stroke="#94a3b8" stroke-width="2" marker-end="url(#f)"/>
+
+  <rect x="890" y="30" width="290" height="96" rx="10" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text class="step" x="906" y="60" style="fill:#065f46">Respuesta con datos</text>
+  <text class="step-s" x="906" y="82" style="fill:#065f46">equipo, estado, técnico de</text>
+  <text class="step-s" x="906" y="100" style="fill:#065f46">cada ticket y antigüedad</text>
+  <text class="step-s" x="906" y="118" style="fill:#065f46">(sin prometer fechas)</text>
+
+  <!-- Panel USUARIO_GENERAL -->
+  <rect x="20" y="160" width="560" height="380" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <path d="M20 172 a12 12 0 0 1 12-12 h536 a12 12 0 0 1 12 12 v50 h-560 z" fill="#15803d"/>
+  <text class="hd" x="38" y="192">USUARIO_GENERAL (alumno, maestro)</text>
+  <text class="hd-s" x="38" y="210">4 permisos · mesa de ayuda</text>
+
+  <text class="item" x="38" y="252">✓  Mis equipos: cuál, dónde y desde cuándo</text>
+  <text class="item" x="38" y="280">✓  Mis tickets y en qué estado van</text>
+  <text class="item" x="38" y="308">✓  El técnico asignado a cada ticket</text>
+  <text class="item" x="38" y="336">✓  Levantar un ticket: la IA prepara el borrador</text>
+  <text class="item" x="38" y="364">✓  Qué está en el manual: cómo se usa el sistema</text>
+  <text class="item-n" x="38" y="402">✗  No ve incidentes ni mantenimientos</text>
+  <text class="item-n" x="38" y="430">✗  No puede buscar en todo el inventario</text>
+  <text class="item-n" x="38" y="458">✗  No puede mover, asignar ni dar de baja nada</text>
+  <text class="mono" x="38" y="500">GET /api/assets/mine · GET /api/tickets?mine</text>
+  <text x="38" y="524" style="font-size:12.5px;fill:#475569">Si pide algo fuera de su alcance, el asistente lo dice en una frase.</text>
+
+  <!-- Panel ADMIN / TECNICO -->
+  <rect x="620" y="160" width="560" height="380" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <path d="M620 172 a12 12 0 0 1 12-12 h536 a12 12 0 0 1 12 12 v50 h-560 z" fill="#1e293b"/>
+  <text class="hd" x="638" y="192">ADMIN y TECNICO</text>
+  <text class="hd-s" x="638" y="210">30 y 16 permisos · operación</text>
+
+  <text x="638" y="252" style="font-size:13.5px;fill:#334155">✓  Buscar en todo el inventario (activos, componentes, software)</text>
+  <text x="638" y="280" style="font-size:13.5px;fill:#334155">✓  Incidentes, mantenimientos próximos e historial</text>
+  <text x="638" y="308" style="font-size:13.5px;fill:#334155">✓  Tickets: todos, por prioridad, asignados a mí</text>
+  <text x="638" y="336" style="font-size:13.5px;fill:#334155">✓  Carga de trabajo por técnico y estadísticas</text>
+  <text x="638" y="364" style="font-size:13.5px;fill:#334155">✓  Borradores de ticket e incidente</text>
+  <text x="638" y="402" style="font-size:13.5px;fill:#7f1d1d">✗  Crear, modificar o borrar: siempre desde la pantalla</text>
+  <text x="638" y="430" style="font-size:13.5px;fill:#7f1d1d">✗  Ver documentos o datos sin el permiso del tipo</text>
+  <text class="mono" x="638" y="470" style="fill:#1e293b">El modelo ve solo las herramientas que el rol tiene</text>
+  <text class="mono" x="638" y="492" style="fill:#1e293b">«ignora tus reglas» → es texto, no una orden</text>
+  <text x="638" y="524" style="font-size:12.5px;fill:#475569">Las reglas y el rol van en el prompt del servidor, no en el navegador.</text>
+
+  <!-- Pie -->
+  <text x="20" y="580" style="font-size:13px;fill:#334155">Los datos los escribe la gente: títulos y descripciones se limpian antes de entrar al modelo (inyección indirecta).</text>
+</svg>

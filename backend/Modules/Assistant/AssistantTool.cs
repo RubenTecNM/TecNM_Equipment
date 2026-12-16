@@ -43,6 +43,9 @@ public sealed class ToolContext(IServiceProvider services, TecnmInventarioDbCont
     /// <summary>Quien pregunta: para "lo mío" (asignados a mí). Las queries vuelven a filtrar por su cuenta.</summary>
     public long UserId { get; } = userId;
 
+    /// <summary>Contexto de solo lectura de la conversación (las reglas compartidas, como TicketGuard, lo usan).</summary>
+    public TecnmInventarioDbContext Db => db;
+
     /// <summary>Usuario por nombre de usuario o nombre (para "los tickets de Juan").</summary>
     public (long Id, string Username)? User(string? text)
     {

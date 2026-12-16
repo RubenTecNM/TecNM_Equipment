@@ -18,8 +18,6 @@ public partial class AssetDisposal
 
     public string? Dictamen { get; set; }
 
-    public string? ActDocumentPath { get; set; }
-
     public DateOnly DisposedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

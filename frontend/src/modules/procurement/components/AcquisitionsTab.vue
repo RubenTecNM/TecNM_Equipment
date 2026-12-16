@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { ApiError } from '../../../shared/api/http'
 import DocumentList from '../../../shared/components/DocumentList.vue'
 import UiButton from '../../../shared/components/UiButton.vue'
@@ -19,11 +19,11 @@ const suppliers = ref<Supplier[]>([])
 const open = ref(false)
 const saving = ref(false)
 const formError = ref('')
-const form = ref({ supplierId: '', po: '', invoice: '', date: '', subtotal: '', tax: '', total: '', currency: 'MXN', wStart: '', wEnd: '', notes: '' })
+const form = ref({ supplierId: '', po: '', invoice: '', date: '', subtotal: '', tax: '', currency: 'MXN', notes: '' })
 const lines = ref<{ asset: AssetOption; unitCost: string }[]>([])
 const assetSearch = ref('')
 const assetResults = ref<AssetOption[]>([])
-const ids = { supplier: useId(), po: useId(), invoice: useId(), date: useId(), subtotal: useId(), tax: useId(), total: useId(), currency: useId(), wStart: useId(), wEnd: useId(), notes: useId(), search: useId() }
+const ids = { supplier: useId(), po: useId(), invoice: useId(), date: useId(), subtotal: useId(), tax: useId(), currency: useId(), notes: useId(), search: useId() }
 
 function load() {
   procurementApi
@@ -53,22 +53,30 @@ async function show(a: AcquisitionSummary) {
   }
 }
 
-async function remove(a: AcquisitionSummary) {
-  if (saving.value) return
-  if (!await confirmDialog(`¿Eliminar la compra ${a.purchaseOrder ?? a.invoiceNumber ?? `#${a.acquisitionId}`}?`)) return
+async function remove(a: AcquisitionSummary | AcquisitionDetail): Promise<boolean> {
+  if (saving.value) return false
+  if (!await confirmDialog(`¿Eliminar la compra ${a.purchaseOrder ?? a.invoiceNumber ?? `#${a.acquisitionId}`}?`)) return false
   saving.value = true
   try {
     await procurementApi.deleteAcquisition(a)
     load()
+    return true
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'No se pudo eliminar la compra.'
+    return false
   } finally {
     saving.value = false
   }
 }
 
+async function removeDetail() {
+  if (!detail.value) return
+  error.value = ''
+  if (await remove(detail.value)) detail.value = null
+}
+
 async function openForm() {
-  form.value = { supplierId: '', po: '', invoice: '', date: todayIso(), subtotal: '', tax: '', total: '', currency: 'MXN', wStart: '', wEnd: '', notes: '' }
+  form.value = { supplierId: '', po: '', invoice: '', date: todayIso(), subtotal: '', tax: '', currency: 'MXN', notes: '' }
   lines.value = []
   assetSearch.value = ''
   assetResults.value = []
@@ -102,14 +110,21 @@ function num(v: string): number | null {
   return v.trim() === '' ? null : Number(v)
 }
 
+// 3FN: el total no se captura; es subtotal + impuestos (lo calcula el servidor igual).
+const total = computed(() => {
+  const s = num(form.value.subtotal), t = num(form.value.tax)
+  if (s === null && t === null) return '—'
+  if (Number.isNaN(s) || Number.isNaN(t)) return '—'
+  return money((s ?? 0) + (t ?? 0), form.value.currency.trim().toUpperCase() || 'MXN')
+})
+
 async function submit() {
   if (saving.value) return
   const f = form.value
-  const amounts = [num(f.subtotal), num(f.tax), num(f.total), ...lines.value.map((l) => num(l.unitCost))]
+  const amounts = [num(f.subtotal), num(f.tax), ...lines.value.map((l) => num(l.unitCost))]
   if (lines.value.length === 0) return void (formError.value = 'Agrega al menos un activo a la compra.')
   if (amounts.some((x) => x !== null && (Number.isNaN(x) || x < 0))) return void (formError.value = 'Los montos deben ser números positivos.')
   if (!/^[A-Za-z]{3}$/.test(f.currency.trim())) return void (formError.value = 'La moneda debe tener 3 letras (MXN, USD).')
-  if (f.wStart && f.wEnd && f.wEnd < f.wStart) return void (formError.value = 'El fin de la garantía no puede ser anterior al inicio.')
   saving.value = true
   formError.value = ''
   try {
@@ -120,10 +135,7 @@ async function submit() {
       acquiredAt: f.date || null,
       subtotal: num(f.subtotal),
       taxAmount: num(f.tax),
-      totalAmount: num(f.total),
       currencyCode: f.currency.trim().toUpperCase(),
-      warrantyStart: f.wStart || null,
-      warrantyEnd: f.wEnd || null,
       notes: f.notes.trim() || null,
       assets: lines.value.map((l) => ({ assetId: l.asset.assetId, unitCost: num(l.unitCost) })),
     })
@@ -144,7 +156,10 @@ const label = 'mb-1 block text-sm font-medium text-foreground'
 <template>
   <div class="space-y-3">
     <div class="flex justify-end"><UiButton variant="primary" @click="openForm">Nueva compra</UiButton></div>
-    <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
     <UiLoading v-if="!result && !error">Cargando compras…</UiLoading>
     <div v-else-if="result" class="overflow-x-auto rounded-lg border border-border bg-card">
       <table class="w-full text-left text-sm">
@@ -174,7 +189,6 @@ const label = 'mb-1 block text-sm font-medium text-foreground'
             <td class="px-4 py-3">
               <div class="flex justify-end gap-2">
                 <UiButton @click="show(a)">Ver</UiButton>
-                <UiButton variant="danger" :disabled="saving" @click="remove(a)">Eliminar</UiButton>
               </div>
             </td>
           </tr>
@@ -195,8 +209,6 @@ const label = 'mb-1 block text-sm font-medium text-foreground'
           <dt class="text-muted-foreground">Subtotal</dt><dd class="text-foreground">{{ money(detail.subtotal, detail.currencyCode) }}</dd>
           <dt class="text-muted-foreground">Impuestos</dt><dd class="text-foreground">{{ money(detail.taxAmount, detail.currencyCode) }}</dd>
           <dt class="text-muted-foreground">Total</dt><dd class="font-semibold text-foreground">{{ money(detail.totalAmount, detail.currencyCode) }}</dd>
-          <dt class="text-muted-foreground">Garantía</dt>
-          <dd class="text-foreground">{{ detail.warrantyStart || detail.warrantyEnd ? `${formatDate(detail.warrantyStart)} a ${formatDate(detail.warrantyEnd)}` : '—' }}</dd>
         </dl>
         <p v-if="detail.notes" class="rounded-md bg-muted px-3 py-2 text-secondary">{{ detail.notes }}</p>
         <h3 class="font-display font-semibold text-foreground">Activos ({{ detail.assets.length }})</h3>
@@ -214,6 +226,10 @@ const label = 'mb-1 block text-sm font-medium text-foreground'
           can-upload
           can-delete
         />
+        <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+        <div class="flex justify-end border-t border-border pt-3">
+          <UiButton variant="danger" :disabled="saving" @click="removeDetail">Eliminar compra</UiButton>
+        </div>
       </div>
     </UiModal>
 
@@ -232,10 +248,8 @@ const label = 'mb-1 block text-sm font-medium text-foreground'
           <div><label :for="ids.date" :class="label">Fecha</label><input :id="ids.date" v-model="form.date" type="date" :class="field" /></div>
           <div><label :for="ids.subtotal" :class="label">Subtotal</label><input :id="ids.subtotal" v-model="form.subtotal" inputmode="decimal" :class="field" /></div>
           <div><label :for="ids.tax" :class="label">Impuestos</label><input :id="ids.tax" v-model="form.tax" inputmode="decimal" :class="field" /></div>
-          <div><label :for="ids.total" :class="label">Total</label><input :id="ids.total" v-model="form.total" inputmode="decimal" :class="field" /></div>
+          <div><span :class="label">Total</span><p class="h-9 px-1 py-2 text-foreground">{{ total }}</p></div>
           <div><label :for="ids.currency" :class="label">Moneda</label><input :id="ids.currency" v-model="form.currency" maxlength="3" :class="[field, 'uppercase']" /></div>
-          <div><label :for="ids.wStart" :class="label">Garantía desde</label><input :id="ids.wStart" v-model="form.wStart" type="date" :class="field" /></div>
-          <div><label :for="ids.wEnd" :class="label">Garantía hasta</label><input :id="ids.wEnd" v-model="form.wEnd" type="date" :class="field" /></div>
         </div>
         <div>
           <label :for="ids.notes" :class="label">Notas</label>

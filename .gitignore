@@ -25,6 +25,8 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+database/respaldos.json
+database/.respaldo.candado
 
 # ==========================================
 # Archivos almacenados por la aplicación

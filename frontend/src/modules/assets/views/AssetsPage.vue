@@ -5,12 +5,15 @@ import { useRoute } from 'vue-router'
 import { ApiError } from '../../../shared/api/http'
 import UiButton from '../../../shared/components/UiButton.vue'
 import UiLoading from '../../../shared/components/UiLoading.vue'
+import { useAuth } from '../../../shared/hooks/useAuth'
 import { downloadFile } from '../../../shared/utils/download'
+import { formatNumber } from '../../../shared/utils/format'
 import { assetsApi } from '../api'
 import { assetStatusView } from '../status'
 import type { AssetFilters, AssetSummary, GetCatalogsResponse, LocationItem, PagedResult } from '../types'
 import AssetTag from '../../../shared/components/AssetTag.vue'
 
+const { hasPermission } = useAuth()
 const result = ref<PagedResult<AssetSummary> | null>(null)
 const catalogs = ref<GetCatalogsResponse | null>(null)
 const locations = ref<LocationItem[]>([])
@@ -24,6 +27,8 @@ const status = ref(String(useRoute().query.status ?? ''))
 const typeId = ref('')
 const locationId = ref('')
 const includeDisposed = ref(false)
+// En pantallas chicas los filtros extra se pliegan; el buscador siempre queda visible.
+const filtersOpen = ref(false)
 
 onMounted(() => {
   assetsApi.catalogs().then((c) => (catalogs.value = c)).catch(() => (catalogs.value = null))
@@ -46,25 +51,31 @@ const filters = computed<AssetFilters>(() => ({
   includeDisposed: includeDisposed.value || undefined,
 }))
 const hasFilters = computed(() => Object.values(filters.value).some((v) => v !== undefined))
+const hasExtraFilters = computed(() => !!(typeId.value || locationId.value || includeDisposed.value))
+const range = computed(() => {
+  const r = result.value
+  if (!r || r.totalCount === 0) return ''
+  const from = (r.pageNumber - 1) * r.pageSize + 1
+  const to = Math.min(r.pageNumber * r.pageSize, r.totalCount)
+  return `Mostrando ${formatNumber(from)}–${formatNumber(to)} de ${formatNumber(r.totalCount)}`
+})
 
 let requestId = 0
-watch(
-  [filters, page],
-  () => {
-    const current = ++requestId
-    assetsApi
-      .list(page.value, 20, filters.value)
-      .then((list) => {
-        if (current !== requestId) return
-        error.value = ''
-        result.value = list
-      })
-      .catch(() => {
-        if (current === requestId) error.value = 'No se pudieron cargar los activos.'
-      })
-  },
-  { immediate: true },
-)
+function load() {
+  const current = ++requestId
+  error.value = ''
+  assetsApi
+    .list(page.value, 20, filters.value)
+    .then((list) => {
+      if (current !== requestId) return
+      error.value = ''
+      result.value = list
+    })
+    .catch(() => {
+      if (current === requestId) error.value = 'No se pudieron cargar los activos.'
+    })
+}
+watch([filters, page], load, { immediate: true })
 
 function clearFilters() {
   search.value = ''
@@ -83,6 +94,10 @@ const selected = ref<Set<number>>(new Set())
 const labelError = ref('')
 const printing = ref(false)
 const pageSelected = computed(() => !!result.value?.items.length && result.value.items.every((a) => selected.value.has(a.assetId)))
+const pagePartial = computed(() => {
+  const items = result.value?.items ?? []
+  return items.some((a) => selected.value.has(a.assetId)) && !pageSelected.value
+})
 function toggle(id: number) {
   const next = new Set(selected.value)
   if (!next.delete(id)) next.add(id)
@@ -117,7 +132,7 @@ async function printLabels() {
         <p class="mt-1 text-sm text-muted-foreground">Todos los equipos del instituto: en qué estado están y dónde.</p>
       </div>
       <span v-if="result" role="status" class="text-sm text-muted-foreground">
-        {{ result.totalCount }} activo{{ result.totalCount === 1 ? '' : 's' }}
+        {{ formatNumber(result.totalCount) }} activo{{ result.totalCount === 1 ? '' : 's' }}
       </span>
     </header>
 
@@ -159,14 +174,14 @@ async function printLabels() {
             class="min-h-[44px] w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
           />
         </div>
-        <div>
+        <div :class="filtersOpen ? 'block' : 'hidden lg:block'">
           <label for="asset-type" class="mb-1 block text-sm font-medium text-foreground">Tipo</label>
           <select id="asset-type" v-model="typeId" :class="selectClass">
             <option value="">Todos</option>
             <option v-for="t in catalogs?.assetTypes ?? []" :key="t.id" :value="String(t.id)">{{ t.name }}</option>
           </select>
         </div>
-        <div>
+        <div :class="filtersOpen ? 'block' : 'hidden lg:block'">
           <label for="asset-location" class="mb-1 block text-sm font-medium text-foreground">Ubicación</label>
           <select id="asset-location" v-model="locationId" :class="selectClass">
             <option value="">Todas</option>
@@ -175,15 +190,31 @@ async function printLabels() {
         </div>
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-3">
-        <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground">
-          <input v-model="includeDisposed" type="checkbox" class="h-4 w-4 cursor-pointer" :disabled="status !== ''" />
-          Incluir dados de baja
-        </label>
+        <button
+          type="button"
+          :aria-expanded="filtersOpen"
+          aria-controls="asset-extra-filters"
+          class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-sm text-foreground transition-colors duration-150 hover:bg-muted lg:hidden"
+          @click="filtersOpen = !filtersOpen"
+        >
+          {{ filtersOpen ? 'Ocultar filtros' : 'Más filtros' }}
+          <span v-if="!filtersOpen && hasExtraFilters" class="chip chip-info">Activos</span>
+        </button>
+        <div id="asset-extra-filters" :class="filtersOpen ? 'contents' : 'hidden lg:contents'">
+          <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground">
+            <input v-model="includeDisposed" type="checkbox" class="h-4 w-4 cursor-pointer" :disabled="status !== ''" />
+            Incluir dados de baja
+          </label>
+          <p v-if="status !== ''" class="text-xs text-muted-foreground">Para incluir dados de baja, elige «Todos» en el estado.</p>
+        </div>
         <UiButton v-if="hasFilters" @click="clearFilters">Limpiar filtros</UiButton>
       </div>
     </form>
 
-    <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
 
     <UiLoading v-if="!result && !error">Cargando activos…</UiLoading>
 
@@ -192,6 +223,14 @@ async function printLabels() {
       <p class="mt-1 text-sm text-muted-foreground">
         {{ hasFilters ? 'Prueba con otros filtros.' : 'Registra el primer activo del inventario.' }}
       </p>
+      <UiButton v-if="hasFilters" class="mt-4" @click="clearFilters">Limpiar filtros</UiButton>
+      <RouterLink
+        v-else-if="hasPermission('assets.create')"
+        to="/bulk-import"
+        class="mt-4 inline-flex min-h-[44px] items-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+      >
+        Cargar activos
+      </RouterLink>
     </div>
 
     <div v-if="result && result.items.length > 0" class="overflow-x-auto rounded-lg border border-border bg-card">
@@ -199,14 +238,21 @@ async function printLabels() {
         <thead>
           <tr class="border-b border-border bg-muted">
             <th scope="col" class="w-10 px-4 py-2.5">
-              <input type="checkbox" class="h-4 w-4 cursor-pointer accent-accent" :checked="pageSelected" aria-label="Elegir todos los equipos de esta página para etiquetas" @change="togglePage" />
+              <input
+                type="checkbox"
+                class="h-4 w-4 cursor-pointer accent-accent"
+                :checked="pageSelected"
+                :indeterminate.prop="pagePartial"
+                aria-label="Elegir todos los equipos de esta página para etiquetas"
+                @change="togglePage"
+              />
             </th>
             <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Código de inventario</th>
-            <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Tipo</th>
+            <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground md:table-cell">Tipo</th>
             <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Estado</th>
-            <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Ubicación</th>
-            <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Serie</th>
-            <th scope="col" class="px-4 py-2.5 font-semibold text-foreground">Hostname</th>
+            <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground lg:table-cell">Ubicación</th>
+            <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground lg:table-cell">Serie</th>
+            <th scope="col" class="hidden px-4 py-2.5 font-semibold text-foreground lg:table-cell">Hostname</th>
           </tr>
         </thead>
         <tbody>
@@ -216,23 +262,29 @@ async function printLabels() {
             </td>
             <td class="px-4 py-3">
               <AssetTag :code="asset.inventoryCode" :to="`/assets/${asset.assetId}`" />
+              <!-- En móvil, tipo y ubicación van bajo el código; en tablet, solo la ubicación (el tipo ya es columna). -->
+              <p v-if="asset.assetTypeName || asset.locationName" class="mt-1 text-xs text-muted-foreground lg:hidden">
+                <span class="md:hidden">{{ asset.assetTypeName }}<template v-if="asset.locationName"> · </template></span>{{ asset.locationName }}
+              </p>
             </td>
-            <td class="px-4 py-3 text-secondary">{{ asset.assetTypeName }}</td>
+            <td class="hidden px-4 py-3 text-secondary md:table-cell">{{ asset.assetTypeName }}</td>
             <td class="px-4 py-3">
               <span :class="['chip', assetStatusView(asset.statusCode).chip]">
                 {{ asset.statusName }}
               </span>
             </td>
-            <td class="px-4 py-3 text-secondary">{{ asset.locationName ?? '—' }}</td>
-            <td class="px-4 py-3 text-secondary">{{ asset.serialNumber ?? '—' }}</td>
-            <td class="px-4 py-3 text-secondary">{{ asset.hostname ?? '—' }}</td>
+            <td class="hidden px-4 py-3 text-secondary lg:table-cell">{{ asset.locationName ?? '—' }}</td>
+            <td class="hidden px-4 py-3 text-secondary lg:table-cell">{{ asset.serialNumber ?? '—' }}</td>
+            <td class="hidden px-4 py-3 text-secondary lg:table-cell">{{ asset.hostname ?? '—' }}</td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <nav v-if="result && result.totalPages > 1" class="flex items-center justify-between" aria-label="Paginación de activos">
-      <p class="text-sm text-muted-foreground">Página {{ result.pageNumber }} de {{ result.totalPages }}</p>
+    <nav v-if="result && result.totalPages > 1" class="flex flex-wrap items-center justify-between gap-2" aria-label="Paginación de activos">
+      <p class="text-sm text-muted-foreground">
+        {{ range }} · Página {{ result.pageNumber }} de {{ result.totalPages }}
+      </p>
       <div class="flex gap-2">
         <UiButton :disabled="page <= 1" @click="page--">Anterior</UiButton>
         <UiButton :disabled="page >= result.totalPages" @click="page++">Siguiente</UiButton>

@@ -78,7 +78,7 @@ internal sealed class AssetFlowsHarness : IDisposable
         var asset = new Asset
         {
             InventoryCode = $"TEC-TEST-{Guid.NewGuid():N}"[..18],
-            AssetTypeId = 1,
+            ModelId = TestModels.Generic(Context),
             AssetStatusId = status.AssetStatusId,
             CurrentLocationId = LocationA,
             CreatedAt = DateTime.UtcNow,

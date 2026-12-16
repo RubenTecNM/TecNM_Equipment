@@ -28,8 +28,9 @@ GPU, OTRO, RAM, TARJETA_MADRE).
 - Reemplazar: el actual queda con `removed_at` = fecha del cambio y se crea el nuevo del mismo tipo, en la
   misma transacción (UPDATE + INSERT en `audit_log`). La fecha no puede ser anterior a la instalación del actual.
 - No se reemplaza ni retira uno ya retirado (400).
-- Un activo `DADO_DE_BAJA` no cambia de componentes (agregar, reemplazar, retirar = 400); borrar una
-  captura errónea sí se permite.
+- Los componentes solo cambian con el activo `EN_MANTENIMIENTO` (agregar, editar, reemplazar, retirar; en
+  cualquier otro estado = 400 "abre un mantenimiento"). Se captura lo que se agregó o cambió, no el desglose
+  completo. Borrar una captura errónea se permite en cualquier estado. Ver `specs/vale-resguardo.design.md`.
 - Toda escritura va en `ITransactionRunner.RunAsync` + `audit_log`; versión vieja = 409.
 
 ## Criterios de aceptación

@@ -13,7 +13,7 @@ Botón flotante "Pregúntale a Tecsito" y panel de conversación, montado en `ap
 | `AdminBriefing.vue` | Saludo de Tecsito a quien atiende tickets: sin asignar, creados con Tecsito, "Ver ticket" / "Asignármelo" (`GET /api/assistant/briefing`, refresco cada 60 s) |
 | `AnswerText.vue` | Pinta el Markdown sencillo del modelo (párrafos, listas, negritas) **sin `v-html`**: las respuestas citan textos que escribieron usuarios |
 | `StepEvidence.vue` | "Consulté": cada consulta en palabras y, al abrirla, la tabla con los datos reales que obtuvo |
-| `TicketDraftCard.vue` | Borrador de `proponer_ticket`: "Crear ticket" (único punto que escribe, `POST /api/tickets`) o "Descartar" |
+| `TicketDraftCard.vue` | Borrador de `proponer_ticket`: "Crear ticket" (único punto que escribe, `POST /api/tickets`) o "Descartar". Si el borrador no trae equipo y la persona tiene equipos asignados, primero pregunta "¿Con qué equipo es el problema?" (sus equipos + "Otro / no es de un equipo"; `withEquipment` en `ticketWizard.ts`). Si `proponer_ticket` encontró un ticket abierto igual, el panel enlaza ese en lugar de la tarjeta |
 
 ## Endpoints
 

@@ -90,7 +90,7 @@ public sealed class BulkImportIntegrationTests : PostgresTestBase
         var maker = new Core.Entities.Manufacturer { Name = "ZZ-FAB", Version = 1 };
         h.Context.Manufacturers.AddRange(maker, new Core.Entities.Manufacturer { Name = "ZZ-FAB-BORRADO", IsDeleted = true, Version = 1 });
         await h.Context.SaveChangesAsync();
-        h.Context.Models.Add(new Core.Entities.Model { ManufacturerId = maker.ManufacturerId, ModelName = "ZZ Borrado", IsDeleted = true, Version = 1 });
+        h.Context.Models.Add(new Core.Entities.Model { ManufacturerId = maker.ManufacturerId, AssetTypeId = h.Context.AssetTypes.First().AssetTypeId, ModelName = "ZZ Borrado", IsDeleted = true, Version = 1 });
         await h.Context.SaveChangesAsync();
         var user = new FakeCurrentUser();
         var service = new BulkImportService(h.Context, new AssetImportChecker(h.Context), user, new AuditLogService(h.Context, user), null!, null!, TestRunners.NoValidators, TestRunners.Inline);
@@ -121,7 +121,7 @@ public sealed class BulkImportIntegrationTests : PostgresTestBase
         Assert.Equal(("ZZ-NUEVO", "ZZ Libre 7010"), (brandPreview.Rows[0].NewManufacturer, brandPreview.Rows[0].NewModel));
         await service.CommitImportAsync(new CommitImportCommand(brand), default);
         Assert.Equal(1, await db.CountAsync("manufacturers", "name ilike 'ZZ-NUEVO'"));
-        Assert.Equal(2, await db.CountAsync("assets", "model_id = (select m.model_id from inventario.models m join inventario.manufacturers f using (manufacturer_id) where f.name = 'ZZ-NUEVO') and manufacturer_id = (select manufacturer_id from inventario.manufacturers where name = 'ZZ-NUEVO')"));
+        Assert.Equal(2, await db.CountAsync("assets", "model_id = (select m.model_id from inventario.models m join inventario.manufacturers f using (manufacturer_id) where f.name = 'ZZ-NUEVO')"));
         Assert.Equal(1, await db.CountAsync("audit_log", "table_name = 'manufacturers' and action = 'INSERT' and new_data ->> 'Source' = 'CARGA_MASIVA'"));
 
         // Segunda carga: ya existe, no se vuelve a crear.

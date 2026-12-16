@@ -43,7 +43,17 @@ public sealed class AuthSessionIssuer : IAuthSessionIssuer
     public async Task<IssuedSession> IssueAsync(AppUser user, Guid? familyId, CentralSession? central, CancellationToken cancellationToken)
     {
         var rawRefresh = Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-        var refreshExpiresAt = DateTime.UtcNow.AddDays(_options.RefreshTokenDays);
+        var now = DateTime.UtcNow;
+        var (accessToken, accessExpiresAt) = _tokenGenerator.GenerateToken(user, central);
+        var refreshExpiresAt = now.AddDays(_options.RefreshTokenDays);
+        if (user.Username == AuthService.LocalAdminUsername)
+        {
+            // Se descuenta la vida del JWT: el último que se emita vence justo al cumplirse el tope.
+            var started = familyId is null ? now
+                : await _context.RefreshTokens.Where(t => t.FamilyId == familyId).MinAsync(t => t.CreatedAt, cancellationToken);
+            refreshExpiresAt = started + LocalAdminAccess.MaxSession - (accessExpiresAt - now);
+        }
+
         var userAgent = _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString();
 
         var refreshToken = new RefreshToken
@@ -52,18 +62,15 @@ public sealed class AuthSessionIssuer : IAuthSessionIssuer
             TokenHash = HashToken(rawRefresh),
             FamilyId = familyId ?? Guid.NewGuid(),
             ExpiresAt = refreshExpiresAt,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = now,
             CreatedIp = _currentUser.IpAddress,
             UserAgent = string.IsNullOrEmpty(userAgent) ? null : userAgent[..Math.Min(userAgent.Length, 512)],
-            CentralUserId = central?.UserId,
             CentralSessionId = central?.SessionId,
             CentralSessionExpiresAt = central?.ExpiresAt.UtcDateTime
         };
 
         _context.RefreshTokens.Add(refreshToken);
         await _context.SaveChangesAsync(cancellationToken);
-
-        var (accessToken, accessExpiresAt) = _tokenGenerator.GenerateToken(user, central);
 
         return new IssuedSession(
             refreshToken,

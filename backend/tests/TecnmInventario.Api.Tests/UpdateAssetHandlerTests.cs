@@ -39,7 +39,7 @@ public class UpdateAssetHandlerTests
         {
             AssetId = 10,
             InventoryCode = "TEC-TEST-0010",
-            AssetTypeId = 1,
+            ModelId = TestModels.Generic(context),
             AssetStatusId = assetStatusId,
             CurrentLocationId = 7,
             Hostname = "host-original",

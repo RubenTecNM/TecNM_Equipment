@@ -91,7 +91,10 @@ function created(id: number, text: string) {
       </RouterLink>
     </p>
 
-    <p v-if="listError" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ listError }}</p>
+    <div v-if="listError" role="alert" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ listError }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
     <UiLoading v-else-if="!list">Cargando historial…</UiLoading>
     <p v-else-if="list.items.length === 0" class="text-sm text-muted-foreground">Sin mantenimientos registrados.</p>
 

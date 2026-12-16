@@ -18,6 +18,8 @@ Registrar compras de equipo, sus proveedores y las garantías de cada activo.
 ## Reglas
 
 - Moneda de 3 letras; montos >= 0; fin de garantía >= inicio.
+- 3FN: la compra no guarda total ni garantía. El total se calcula como subtotal + impuestos
+  (`AcquisitionTotals.Of`; nulo si faltan ambos); la garantía vive solo en `asset_warranties`.
 - `UpdateSupplier` reemplaza todos los campos: el cliente manda dirección y notas actuales.
 
 ## Implementación

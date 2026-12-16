@@ -48,6 +48,16 @@ ForwardedHeaders__KnownNetworks__0=<red-del-proxy-en-CIDR>   # alternativa a la 
 - El proxy debe **sobrescribir** esas cabeceras, no concatenar las del cliente.
 - Nunca se limpia la lista de proxies conocidos para "confiar en todo".
 
+### Cambiar la dirección con la que se entra
+
+En una instalación que ya existe (`install --host` solo aplica la primera vez):
+
+1. Elige un nombre DNS o una IP fija, nunca una que el router pueda cambiar. El nombre también debe resolverse
+   **desde el propio servidor**; si no, `tecnm update` termina en error aunque el sistema funcione.
+2. Cambia `PUBLIC_HOST` en `database/.env.prod`.
+3. `tecnm cert renew --yes` y después `tecnm update --yes`: la dirección va en el certificado y en las pantallas compiladas.
+4. Instala la CA en cada equipo (`tecnm cert help`) y registra la URL nueva en LoginControl.
+
 ## 3. HTTPS y HSTS
 
 - La API aplica `UseHttpsRedirection` siempre y `UseHsts()` solo fuera de Development
@@ -71,6 +81,10 @@ ASPNETCORE_URLS=http://127.0.0.1:<puerto>
 el **mismo origen** (la SPA sirve `/api` por proxy): no hay CORS configurado y las
 cookies son de primera parte.
 
+**Notificaciones en vivo.** `/api/hubs/` necesita WebSocket en el proxy (`Upgrade`, `Connection` y espera larga); en la
+instalación con Docker ya está en `frontend/nginx/default.conf.template`, en el puerto de la API. Sin WebSocket la
+campana consulta cada 30 s. Solo funciona con una instancia de la API: con varias haría falta un backplane de SignalR.
+
 ## 5. Subida de documentos
 
 - Máximo por archivo: **5 MB** (`Storage__MaxFileSizeBytes`, por defecto `5242880`).
@@ -81,7 +95,7 @@ cookies son de primera parte.
 - Si hay un proxy con su propio límite de cuerpo, debe permitir al menos 5 MB + 64 KB;
   si no, el proxy responderá 413 antes que la API.
 - Los archivos **nunca se borran físicamente** (regla 20): un documento "borrado" es un
-  borrado lógico y su archivo se conserva. Incluye la carpeta en los respaldos.
+  borrado lógico y su archivo se conserva. Los respaldos del CLI `tecnm` la incluyen (sección 11).
 - Documentos subidos antes del Lote 5: se siguen descargando. Su tipo nunca se verificó
   por contenido y su nombre pudo guardarse crudo; la descarga sanitiza el nombre.
 
@@ -92,6 +106,7 @@ actualizar). Notas de los que piden cuidado:
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f add-app-users-lower-indexes.sql   # unicidad sin mayúsculas
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f add-notifications.sql             # avisos por usuario y permiso notifications.use
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f add-tecnico-role.sql              # rol TECNICO, users.import, users.roles.assign
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f solo-logincontrol.sql             # SIEMPRE el último: matriz fija de permisos
 ```
@@ -154,3 +169,64 @@ curl -sI https://<servidor>/api/auth/providers
 Debe incluir `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: no-referrer`, `Cache-Control: no-store` y, por HTTPS,
 `Strict-Transport-Security`.
+
+## 11. Respaldos
+
+El CLI `tecnm` toma **puntos de recuperación** (base completa + documentos, verificados por SHA-256). Detalle en
+`specs/deployment.spec.md` (sección "Respaldos") y el diseño en `specs/respaldos-programados.design.md`.
+
+- **Tarea horaria:** el instalador crea una tarea que despierta cada hora `tecnm backup run --scheduled`; el plan
+  decide qué toca (punto si hubo cambios, copia al segundo destino, verificación, prueba de restauración). Si falta:
+  `tecnm schedule-backup` o el panel (menú **P**). Docker debe estar encendido.
+- **Plan por omisión** (`database/respaldos.json`, no se versiona): punto nocturno a las 02:00 todos los días; se
+  conservan todo lo de 48 h, 7 diarios, 4 semanales y 6 mensuales; verificación completa el domingo 04:00 y prueba de
+  restauración el domingo 04:30; prioridad baja, pospone si la CPU pasa de 70 % (hasta 60 min).
+- **Cambiarlo:** menú **P** (listas de selección; nada se teclea salvo las rutas) o
+  `tecnm backup plan set --hora 03:00 --dias L,M,X,J,V --segundo \\nas\tecnm`; `tecnm backup plan show --json` lo
+  muestra. Se valida antes de guardar: un valor o destino inválido no se guarda.
+- **Segundo destino (recomendado):** un disco externo o una carpeta de red recibe una copia de todos los puntos. Usa
+  la ruta UNC (`\\servidor\recurso\carpeta`), no una unidad mapeada (`Z:`), que la tarea programada puede no ver; si
+  el recurso pide usuario, el panel lo guarda con `cmdkey` (la contraseña nunca queda en el plan). Si cambias el disco
+  principal por uno nuevo: `tecnm backup init`.
+- **Revisar:** `tecnm status` y el panel avisan si no hay punto en más de 26 h, si la copia al segundo destino está
+  atrasada (al agregar un segundo destino, hasta la primera copia), si la prueba de restauración falló o tiene más de
+  14 días, si la última verificación halló puntos dañados o si la limpieza no terminó. `tecnm status` solo mira el
+  destino principal (no espera a una carpeta de red caída). `tecnm backup list` muestra los puntos; `tecnm backup verify --full` relee los dos destinos y repara cada uno desde el otro
+  destino; `tecnm backup test-restore` prueba el último punto en un contenedor temporal.
+- **Restaurar:** `tecnm restore --backup <punto> --yes` (antes toma un punto de seguridad). Sin el CLI, cada punto
+  trae un `LEEME.txt` con el procedimiento manual.
+
+### Actualizar con gente trabajando
+
+`tecnm update` enseña el último archivo subido y cuántas personas guardaron algo en los últimos 5 minutos. Después respalda,
+construye y detiene la API, que tiene 40 s para terminar las subidas en curso. Quien trabaja ve un corte de unos 15 a 20
+segundos, más si hay subidas lentas. Al final comprueba que cada documento siga en la base y tenga su archivo completo; si
+falta alguno dice cuál y termina con error. Aun así, conviene hacerlo cuando haya poca gente.
+
+### Respaldo continuo (volver a un minuto exacto)
+
+Viene apagado. Encendido, guarda los cambios cada 5 minutos y permite volver a cualquier minuto de los últimos 7 días (ambos se pueden cambiar).
+Diseño: `specs/respaldos-continuos.design.md`; diagrama: `docs/presentacion/06-respaldos.html`.
+
+1. `tecnm update --yes`, una sola vez: la base se reinicia unos segundos con la configuración nueva.
+2. `tecnm backup continuo on` (o menú **P**, opción **C**): toma un completo y crea la tarea programada.
+3. `tecnm backup continuo` muestra desde y hasta cuándo se puede volver. `tecnm status` avisa si pasan 15 minutos sin
+   guardar.
+
+- **Volver a una hora:** `tecnm restore --hasta "2026-12-21 11:31" --yes` (menú **P**, opción **U**), en la hora de ese
+  equipo. Antes toma un punto de seguridad. `tecnm backup reconstruir --hasta "…"` solo arma el punto, sin tocar
+  producción.
+- **Si el destino no está,** los cambios esperan junto a la base, hasta 5 GB (`--tope MB`). Al llegar al tope queda un
+  hueco y se empieza otra cadena; la base nunca se detiene por esto.
+- **Sin segundo destino** protege de errores de personas, no de perder el disco.
+- La copia es de todo PostgreSQL, incluidos los hashes de sus contraseñas, y no va cifrada: cuida el acceso al destino.
+- **Cambiar las opciones:** `tecnm backup continuo set` (o menú **P**, opción **C**). Solo cambia lo que indiques:
+
+  | Opción | Qué es | Por omisión |
+  |---|---|---|
+  | `--cada MIN` | Cada cuántos minutos se guarda: 1, 2, 5, 10, 15, 30 o 60. Es lo máximo que se puede perder | 5 |
+  | `--dias N` | Cuántos días atrás se puede volver | 7 |
+  | `--completo D` | Día del completo semanal (L, M, X, J, V, S o D) | D |
+  | `--diferencial L,M,X` | Noches con diferencial; `off` = ninguna (volver a una hora tarda más) | todas |
+  | `--tope MB` | Máximo de cambios en espera si el respaldo no puede guardar | 5120 |
+- **Apagarlo:** `tecnm backup continuo off`. Lo ya guardado se conserva.

@@ -112,7 +112,7 @@ BEGIN
   END LOOP;
 
   ALTER TABLE documents ADD CONSTRAINT ck_documents_owner_type
-    CHECK (owner_type IN ('INCIDENT','MAINTENANCE','ASSET_DISPOSAL','ACQUISITION','TICKET'));
+    CHECK (owner_type IN ('INCIDENT','MAINTENANCE','ASSET_DISPOSAL','ACQUISITION','TICKET','CUSTODY_VOUCHER'));
 END $$;
 
 CREATE OR REPLACE FUNCTION validate_document_owner()
@@ -133,6 +133,9 @@ BEGIN
       SELECT EXISTS(SELECT 1 FROM inventario.acquisitions WHERE acquisition_id = NEW.owner_id) INTO owner_exists;
     WHEN 'TICKET' THEN
       SELECT EXISTS(SELECT 1 FROM inventario.tickets WHERE ticket_id = NEW.owner_id) INTO owner_exists;
+    WHEN 'CUSTODY_VOUCHER' THEN
+      -- Tabla creada por add-custody-vouchers.sql; se resuelve al ejecutar.
+      SELECT EXISTS(SELECT 1 FROM inventario.custody_vouchers WHERE custody_voucher_id = NEW.owner_id) INTO owner_exists;
     ELSE
       owner_exists := false;
   END CASE;

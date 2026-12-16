@@ -3,24 +3,32 @@ import { computed, ref } from 'vue'
 import { ApiError } from '../../../shared/api/http'
 import UiLoading from '../../../shared/components/UiLoading.vue'
 import { useAuth } from '../../../shared/hooks/useAuth'
-import { formatDateTime } from '../../../shared/utils/format'
+import { formatDateTime, formatNumber } from '../../../shared/utils/format'
 import { dashboardApi } from '../api'
 import type { CountItem, DashboardSummary } from '../types'
 
 const { hasPermission } = useAuth()
 const summary = ref<DashboardSummary | null>(null)
 const error = ref('')
+const loading = ref(false)
 
-dashboardApi
-  .summary()
-  .then((s) => (summary.value = s))
-  .catch((err) => (error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar las métricas.'))
+function load() {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  dashboardApi
+    .summary()
+    .then((s) => (summary.value = s))
+    .catch((err) => (error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar las métricas.'))
+    .finally(() => (loading.value = false))
+}
+load()
 
 // En el orden del ciclo de vida, con el mismo color y símbolo que en el resto de la app. ink: texto sobre el relleno.
 const STATES = [
   { code: 'DISPONIBLE', name: 'Disponible', chip: 'chip-success', fill: 'bg-state-available', ink: 'text-foreground', help: 'Listos para asignarse' },
   { code: 'ASIGNADO', name: 'Asignado', chip: 'chip-info', fill: 'bg-state-assigned', ink: 'text-white', help: 'A cargo de alguien' },
-  { code: 'EN_MANTENIMIENTO', name: 'En mantenimiento', chip: 'chip-warning', fill: 'bg-state-maintenance', ink: 'text-foreground', help: 'En reparación' },
+  { code: 'EN_MANTENIMIENTO', name: 'En mantenimiento', chip: 'chip-warning', fill: 'bg-state-maintenance', ink: 'text-on-maintenance', help: 'En reparación' },
   { code: 'CON_FALLA', name: 'Con falla', chip: 'chip-danger', fill: 'bg-state-fault', ink: 'text-white', help: 'Esperan revisión' },
 ]
 
@@ -39,8 +47,8 @@ const headline = computed(() => {
   const total = summary.value?.totalAssets ?? 0
   const down = states.value.filter((s) => s.code === 'CON_FALLA' || s.code === 'EN_MANTENIMIENTO').reduce((n, s) => n + s.count, 0)
   if (total === 0) return 'Aún no hay equipos en servicio.'
-  const inService = `${total} ${total === 1 ? 'equipo' : 'equipos'} en servicio`
-  return down === 0 ? `${inService}, ninguno detenido.` : `${inService}, ${down} ${down === 1 ? 'detenido' : 'detenidos'} por falla o reparación.`
+  const inService = `${formatNumber(total)} ${total === 1 ? 'equipo' : 'equipos'} en servicio`
+  return down === 0 ? `${inService}, ninguno detenido.` : `${inService}, ${formatNumber(down)} ${down === 1 ? 'detenido' : 'detenidos'} por falla o reparación.`
 })
 
 interface Attention {
@@ -61,24 +69,31 @@ const attention = computed<Attention[]>(() => {
   return [
     {
       label: 'Incidentes abiertos',
-      detail: open.length ? `Prioridad: ${open.map((p) => `${p.count} ${p.name.toLowerCase()}`).join(', ')}` : 'Ninguno pendiente',
+      detail: open.length ? `Prioridad: ${open.map((p) => `${formatNumber(p.count)} ${p.name.toLowerCase()}`).join(', ')}` : 'Ninguno pendiente',
       count: openCount,
       to: hasPermission('incidents.view') ? '/incidents' : null,
       level: level(open.some((p) => p.code === 'ALTA' || p.code === 'CRITICA'), openCount),
     },
     {
       label: 'Mantenimientos vencidos',
-      detail: `${s.preventiveDueSoon} más vencen en ${s.windowDays} días`,
+      detail: `${formatNumber(s.preventiveDueSoon)} más vencen en ${s.windowDays} días`,
       count: s.preventiveOverdue,
       to: hasPermission('maintenance.view') ? '/maintenance' : null,
       level: level(s.preventiveOverdue > 0, s.preventiveDueSoon),
     },
     {
       label: 'Licencias por vencer',
-      detail: s.licensesExpired ? `${s.licensesExpired} ya vencidas` : `En los próximos ${s.windowDays} días`,
+      detail: s.licensesExpired ? `${formatNumber(s.licensesExpired)} ya vencidas` : `En los próximos ${s.windowDays} días`,
       count: s.licensesExpiringSoon,
       to: hasPermission('software.manage') ? '/software?vencen=1' : null,
       level: level(s.licensesExpired > 0, s.licensesExpiringSoon),
+    },
+    {
+      label: 'Vales pendientes',
+      detail: 'Equipos entregados sin vale de resguardo firmado',
+      count: s.custodyVouchersPending,
+      to: null,
+      level: level(false, s.custodyVouchersPending),
     },
   ]
 })
@@ -102,7 +117,10 @@ function widthOf(item: CountItem, list: CountItem[]) {
 
 <template>
   <div class="space-y-10">
-    <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <button type="button" class="min-h-[44px] cursor-pointer font-medium underline" @click="load">Reintentar</button>
+    </div>
     <UiLoading v-else-if="!summary">Cargando métricas…</UiLoading>
 
     <section v-else aria-labelledby="estado-parque">
@@ -111,7 +129,7 @@ function widthOf(item: CountItem, list: CountItem[]) {
         <p class="text-xs text-muted-foreground">Actualizado {{ formatDateTime(summary.generatedAt) }}</p>
       </div>
 
-      <!-- Banda: proporción por estado. El dato completo está en la lista de abajo. -->
+      <!-- Banda: proporción por estado (solo color). Las cifras están en la lista de abajo. -->
       <div v-if="summary.totalAssets" class="band-reveal mt-4 flex h-16 gap-0.5" aria-hidden="true">
         <div
           v-for="s in states.filter((x) => x.count > 0)"
@@ -125,9 +143,7 @@ function widthOf(item: CountItem, list: CountItem[]) {
           :style="{ flexGrow: s.count, flexBasis: 0 }"
           @pointerenter="highlighted = s.code"
           @pointerleave="highlighted = null"
-        >
-          {{ s.count }}
-        </div>
+        />
       </div>
 
       <ul class="mt-3 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
@@ -145,7 +161,7 @@ function widthOf(item: CountItem, list: CountItem[]) {
             @focus="highlighted = s.code"
             @blur="highlighted = null"
           >
-            <span class="min-w-8 font-display text-2xl font-semibold leading-none text-foreground tabular-nums">{{ s.count }}</span>
+            <span class="min-w-8 font-display text-2xl font-semibold leading-none text-foreground tabular-nums">{{ formatNumber(s.count) }}</span>
             <span class="min-w-0">
               <span :class="['chip', s.chip]">{{ s.name }}</span>
               <span class="mt-1 block text-xs text-muted-foreground">{{ s.help }}</span>
@@ -154,7 +170,7 @@ function widthOf(item: CountItem, list: CountItem[]) {
         </li>
       </ul>
       <p v-if="disposed" class="mt-1 px-2.5 text-xs text-muted-foreground">
-        Además, {{ disposed }} {{ disposed === 1 ? 'equipo dado de baja' : 'equipos dados de baja' }}, fuera de esta cuenta.
+        Además, {{ formatNumber(disposed) }} {{ disposed === 1 ? 'equipo dado de baja' : 'equipos dados de baja' }}, fuera de esta cuenta.
       </p>
     </section>
 
@@ -168,7 +184,7 @@ function widthOf(item: CountItem, list: CountItem[]) {
               :to="a.to ?? undefined"
               :class="['flex min-h-[72px] items-center gap-4 px-2 py-3', a.to ? 'transition-colors duration-150 hover:bg-muted' : '']"
             >
-              <span class="w-10 text-right font-display text-3xl font-semibold leading-none text-foreground tabular-nums">{{ a.count }}</span>
+              <span class="min-w-14 shrink-0 text-right font-display text-3xl font-semibold leading-none text-foreground tabular-nums">{{ formatNumber(a.count) }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block font-medium text-foreground">{{ a.label }}</span>
                 <span class="block text-sm text-muted-foreground">{{ a.detail }}</span>
@@ -195,7 +211,7 @@ function widthOf(item: CountItem, list: CountItem[]) {
                 :style="{ width: widthOf(item, block.items), '--i': i }"
                 aria-hidden="true"
               />
-              <span class="font-semibold text-foreground tabular-nums">{{ item.count }}</span>
+              <span class="font-semibold text-foreground tabular-nums">{{ formatNumber(item.count) }}</span>
             </span>
           </li>
         </ul>

@@ -101,7 +101,10 @@ const field = 'min-h-[44px] w-full rounded-md border border-border bg-background
       <h2 id="software-instalado" class="font-display text-base font-semibold text-foreground">Software instalado</h2>
       <UiButton v-if="!disposed" @click="openForm">Registrar instalación</UiButton>
     </div>
-    <p v-if="listError" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ listError }}</p>
+    <div v-if="listError" role="alert" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ listError }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
     <p v-if="notice" role="status" class="mb-3 rounded-md bg-muted px-3 py-2 text-sm text-secondary">
       {{ notice }} <RouterLink to="/software" class="font-medium text-accent-ink hover:underline">Ir a Software</RouterLink>
     </p>

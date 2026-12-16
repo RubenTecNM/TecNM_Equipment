@@ -74,6 +74,27 @@ export interface AssetAssignment {
   notes: string | null
 }
 
+export type CustodyVoucherStatus = 'PENDIENTE' | 'FIRMADO' | 'CERRADO' | 'CANCELADO'
+
+/** Vale de resguardo de una asignación (backend/Modules/CustodyVouchers). */
+export interface CustodyVoucher {
+  custodyVoucherId: number
+  assetAssignmentId: number
+  assetId: number
+  inventoryCode: string
+  reason: 'ASIGNACION' | 'CAMBIO_COMPONENTES'
+  status: CustodyVoucherStatus
+  generatedAt: string
+  signMethod: 'DIGITAL' | 'FISICO' | null
+  signChannel: 'PRESENCIAL' | 'CUENTA_PROPIA' | null
+  witnessedByName: string | null
+  signedAt: string | null
+  fileSha256: string | null
+  closedAt: string | null
+  changesCount: number
+  version: number
+}
+
 export interface UserItem {
   userId: number
   username: string

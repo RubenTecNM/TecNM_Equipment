@@ -38,6 +38,10 @@
     <Content Include="..\..\..\database.sql" Link="Sql\database.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\seed-database.sql" Link="Sql\seed-database.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\seed-permissions.sql" Link="Sql\seed-permissions.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\scripts\add-audit-columns.sql" Link="Sql\add-audit-columns.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\scripts\add-assignments-permission.sql" Link="Sql\add-assignments-permission.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\scripts\add-custody-vouchers.sql" Link="Sql\add-custody-vouchers.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\scripts\normalize-3nf.sql" Link="Sql\normalize-3nf.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\seed-documents.sql" Link="Sql\seed-documents.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\add-procurement-permission.sql" Link="Sql\add-procurement-permission.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\add-incidents-permissions.sql" Link="Sql\add-incidents-permissions.sql" CopyToOutputDirectory="PreserveNewest" />
@@ -60,6 +64,7 @@
     <Content Include="..\..\..\scripts\add-mail-outbox.sql" Link="Sql\add-mail-outbox.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\add-timeline-views-and-row-locks.sql" Link="Sql\add-timeline-views-and-row-locks.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\add-tecnico-role.sql" Link="Sql\add-tecnico-role.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\scripts\add-notifications.sql" Link="Sql\add-notifications.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\scripts\solo-logincontrol.sql" Link="Sql\solo-logincontrol.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

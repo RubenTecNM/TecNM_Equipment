@@ -108,6 +108,24 @@ public class TecsitoTests
         Assert.Empty(db.Tickets);
     }
 
+    [Fact]
+    public async Task Proponer_ticket_con_uno_abierto_igual_ofrece_ese_y_no_arma_borrador()
+    {
+        var db = TestDb.Create();
+        var now = DateTime.UtcNow;
+        db.TicketCategories.Add(new TicketCategory { TicketCategoryId = 1, Code = "RED", Name = "Red", CreatedAt = now, UpdatedAt = now, Version = 1 });
+        db.Tickets.Add(new Ticket { TicketId = 7, RequesterId = 3, TicketCategoryId = 1, IncidentPriorityId = 1, Status = Common.Domain.TicketStatusCodes.EnAtencion, Title = "Sin internet", CreatedAt = now, UpdatedAt = now, Version = 1 });
+        db.SaveChanges();
+        var catalog = await AiCatalog.LoadAsync(db, CancellationToken.None);
+        var ctx = new ToolContext(null!, db, catalog, now, new HashSet<string>(), userId: 3);
+
+        var result = await new ProposeTicketTool().ExecuteAsync(
+            new ToolArgs(new JsonObject { ["categoria"] = "RED", ["titulo"] = "sin internet" }), ctx, CancellationToken.None);
+
+        Assert.Null(result.Data["borrador"]);
+        Assert.Equal(7, (long)result.Data["ticket_existente"]!["ticket_id"]!);
+    }
+
     private static AssistantService NewService(TecnmInventario.Api.Data.TecnmInventarioDbContext db, ICurrentUserService me, IRolePermissionService perms) =>
         new(null!, null!, null!, me, null!, NullLogger<AssistantService>.Instance, db, perms, Options.Create(new AiOptions()), TestRunners.NoValidators);
 

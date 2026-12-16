@@ -1,6 +1,7 @@
 -- ============================================================
 -- SESIÓN CENTRAL DE LOGINCONTROL EN refresh_tokens — specs/auth.spec.md ("Validación de sesión central")
--- El canje devuelve user.id y session {id, expiresAt}; se guardan con cada refresh token para
+-- El canje devuelve user.id y session {id, expiresAt}; la sesión se guarda con cada refresh token (user.id vive en
+-- user_external_logins, 3FN: normalize-3nf.sql) para
 -- consultar POST /api/modules/validate-session y, si LoginControl la da por cerrada, revocar
 -- los refresh tokens de esa sesión. NULL en sesiones que no vienen de LoginControl.
 -- Idempotente: seguro de re-ejecutar.
@@ -10,7 +11,6 @@
 
 SET search_path TO inventario, public;
 
-ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS central_user_id uuid;
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS central_session_id uuid;
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS central_session_expires_at timestamptz;
 

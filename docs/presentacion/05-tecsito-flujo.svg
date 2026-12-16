@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Cómo viaja una pregunta a Tecsito: router, permisos, herramienta, PostgreSQL y redacción">
+  <defs>
+    <style>
+      .box   { fill:#ffffff; stroke:#cbd5e1; stroke-width:1.5; }
+      .num   { font-size:12px; font-weight:700; letter-spacing:.06em; fill:#1d4ed8; }
+      .ttl   { font-size:16px; font-weight:700; fill:#0f172a; }
+      .txt   { font-size:13px; fill:#475569; }
+      .who   { font-size:11px; font-weight:700; letter-spacing:.05em; fill:#ffffff; }
+      .arrow { stroke:#94a3b8; stroke-width:2.5; fill:none; }
+      .chip  { fill:#eff6ff; stroke:#bfdbfe; }
+      .chip-t{ font-size:12.5px; font-weight:600; fill:#1e3a8a; text-anchor:middle; }
+    </style>
+    <marker id="g" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="#94a3b8"/></marker>
+  </defs>
+
+  <!-- Fila 1 -->
+  <rect class="box" x="20" y="40" width="340" height="130" rx="10"/>
+  <text class="num" x="38" y="68">1 · PERSONA</text>
+  <text class="ttl" x="38" y="94">Escribe la pregunta</text>
+  <text class="txt" x="38" y="118">Texto libre, en español de México.</text>
+  <text class="txt" x="38" y="138">No ve el prompt ni las reglas del</text>
+  <text class="txt" x="38" y="156">servidor: el navegador no decide nada.</text>
+  <path class="arrow" d="M360 105 H420" marker-end="url(#g)"/>
+
+  <rect class="box" x="430" y="40" width="340" height="130" rx="10"/>
+  <text class="num" x="448" y="68">2 · IA</text>
+  <text class="ttl" x="448" y="94">¿Qué tipo de pregunta es?</text>
+  <text class="txt" x="448" y="118">Router con JSON forzado: charla, dato,</text>
+  <text class="txt" x="448" y="138">manual, acción o algo sin permiso.</text>
+  <text class="txt" x="448" y="156">Si falla, se usan todas las permitidas.</text>
+  <path class="arrow" d="M770 105 H830" marker-end="url(#g)"/>
+
+  <rect class="box" x="840" y="40" width="340" height="130" rx="10"/>
+  <text class="num" x="858" y="68">3 · API</text>
+  <text class="ttl" x="858" y="94">El rol filtra las herramientas</text>
+  <text class="txt" x="858" y="118">Se arma la lista con las que el rol tiene</text>
+  <text class="txt" x="858" y="138">permiso; las demás el modelo ni las ve.</text>
+  <text class="txt" x="858" y="156">«Soy administrador» no cambia el rol.</text>
+
+  <!-- Fila 2 (de derecha a izquierda) -->
+  <path class="arrow" d="M1010 170 V200 H600 V240" marker-end="url(#g)"/>
+
+  <rect class="box" x="430" y="240" width="340" height="130" rx="10"/>
+  <text class="num" x="448" y="268">4 · IA</text>
+  <text class="ttl" x="448" y="294">Elige herramienta y filtros</text>
+  <text class="txt" x="448" y="318">buscar_activos, detalle_activo, mis_equipos,</text>
+  <text class="txt" x="448" y="338">buscar_manual, proponer_ticket…</text>
+  <text class="txt" x="448" y="356">Solo con los filtros que se mencionaron.</text>
+  <path class="arrow" d="M430 305 H366" marker-end="url(#g)"/>
+
+  <rect class="box" x="20" y="240" width="340" height="130" rx="10"/>
+  <text class="num" x="38" y="268">5 · API + BD</text>
+  <text class="ttl" x="38" y="294">Valida y consulta</text>
+  <text class="txt" x="38" y="318">Revisa argumentos y permiso otra vez, y</text>
+  <text class="txt" x="38" y="338">usa los servicios existentes (nunca SQL del</text>
+  <text class="txt" x="38" y="356">modelo). 120 s de límite, 4 vueltas máximo.</text>
+
+  <path class="arrow" d="M190 370 V430" marker-end="url(#g)"/>
+
+  <rect class="box" x="20" y="440" width="700" height="96" rx="10"/>
+  <text class="num" x="38" y="468">6 · IA</text>
+  <text class="ttl" x="38" y="492">Redacta con lo devuelto</text>
+  <text class="txt" x="38" y="514">Responde solo con los datos de la consulta, dice el total si es mayor que lo mostrado y cita qué consultó («Consulté»). Nunca inventa cifras.</text>
+
+  <rect class="box" x="740" y="440" width="440" height="96" rx="10" fill="#f8fafc"/>
+  <text class="num" x="758" y="468">RED DE RESPALDO</text>
+  <text class="txt" x="758" y="492">Nemotron Super-VL → Gemini Flash-Lite →</text>
+  <text class="txt" x="758" y="510">Nemotron Lightning</text>
+
+</svg>

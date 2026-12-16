@@ -45,7 +45,7 @@ public sealed class AssetImportChecker
         var manufacturers = await _context.Manufacturers.IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
             .Select(m => new { m.ManufacturerId, m.Name, m.IsDeleted }).ToListAsync(ct);
         var models = await _context.Models.IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
-            .Select(m => new { m.ModelId, m.ModelName, m.ManufacturerId, m.IsDeleted }).ToListAsync(ct);
+            .Select(m => new { m.ModelId, m.ModelName, m.ManufacturerId, m.AssetTypeId, m.IsDeleted }).ToListAsync(ct);
         var locations = await _context.Locations.AsNoTracking()
             .Select(l => new { l.LocationId, l.Code, l.Name }).ToListAsync(ct);
 
@@ -88,12 +88,13 @@ public sealed class AssetImportChecker
             string? newModel = null;
             if (modelText is not null)
             {
-                var matches = models.Where(m => Same(m.ModelName, modelText)
+                // 3FN: el modelo es de un tipo; uno con el mismo nombre de otro tipo es otro modelo (se crea).
+                var matches = models.Where(m => Same(m.ModelName, modelText) && m.AssetTypeId == type?.AssetTypeId
                     && (manufacturerText is null || (manufacturer is not null && m.ManufacturerId == manufacturer.ManufacturerId))).ToList();
                 var candidates = matches.Where(m => !m.IsDeleted).ToList();
                 if (candidates.Count == 1) modelId = candidates[0].ModelId;
                 else if (candidates.Count > 1) errors.Add($"Hay varios modelos \"{modelText}\"; indica también el fabricante.");
-                // El nombre es único por fabricante aun entre borrados: crearlo otra vez fallaría.
+                // El nombre es único por fabricante y tipo aun entre borrados: crearlo otra vez fallaría.
                 else if (matches.Count > 0) errors.Add($"El modelo \"{modelText}\" está eliminado del catálogo.");
                 else if (modelText.Length > DbFieldLengths.Models.ModelName) errors.Add($"El modelo pasa de {DbFieldLengths.Models.ModelName} caracteres.");
                 else newModel = modelText;

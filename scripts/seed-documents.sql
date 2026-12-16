@@ -11,7 +11,7 @@ SET search_path TO inventario, public;
 CREATE TABLE IF NOT EXISTS documents (
   document_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   owner_type    varchar(30) NOT NULL
-                CHECK (owner_type IN ('INCIDENT','MAINTENANCE','ASSET_DISPOSAL','ACQUISITION','TICKET')),
+                CHECK (owner_type IN ('INCIDENT','MAINTENANCE','ASSET_DISPOSAL','ACQUISITION','TICKET','CUSTODY_VOUCHER')),
   owner_id      bigint NOT NULL,
   file_name     varchar(255) NOT NULL,
   storage_key   text NOT NULL,
@@ -58,6 +58,9 @@ BEGIN
     WHEN 'TICKET' THEN
       -- Tabla creada por add-tickets.sql; se resuelve al ejecutar, no al crear la función.
       SELECT EXISTS(SELECT 1 FROM inventario.tickets WHERE ticket_id = NEW.owner_id) INTO owner_exists;
+    WHEN 'CUSTODY_VOUCHER' THEN
+      -- Tabla creada por add-custody-vouchers.sql; se resuelve al ejecutar.
+      SELECT EXISTS(SELECT 1 FROM inventario.custody_vouchers WHERE custody_voucher_id = NEW.owner_id) INTO owner_exists;
     ELSE
       owner_exists := false;
   END CASE;

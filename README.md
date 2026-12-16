@@ -4,8 +4,8 @@
 
 **Sabe qué equipos hay, dónde están, quién los tiene y en qué estado, sin hojas de Excel.**
 
-Sistema web para la gestión, control y seguimiento de los activos tecnológicos del
-Tecnológico Nacional de México: de la compra a la baja formal, con auditoría de cada cambio.
+Inventario y mesa de ayuda para los activos tecnológicos del Tecnológico Nacional de México:
+de la compra a la baja formal, con registro de cada cambio.
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
@@ -13,17 +13,24 @@ Tecnológico Nacional de México: de la compra a la baja formal, con auditoría 
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Tailwind 4](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 
-[Instalar en 5 minutos](#instalación-en-5-minutos) ·
-[Qué hace](#qué-hace) ·
+[Instalar](#instalación-en-5-minutos) ·
+[Pantallas](#las-pantallas) ·
+[Cómo funciona](#cómo-funciona) ·
 [El comando `tecnm`](#el-comando-tecnm) ·
+[Respaldos](#respaldos) ·
+[Desarrollo](#desarrollo) ·
 [Seguridad](#seguridad) ·
-[Contribuir](#contribuir)
+[Si algo falla](#si-algo-no-funciona)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/app-inicio-oscuro.png">
+  <img src="docs/imagenes/app-inicio-claro.png" alt="Inicio: equipos por estado, lo que requiere atención y accesos a las tareas más comunes" width="900">
+</picture>
 
 </div>
 
-> **En desarrollo (diciembre de 2026).** Seguimos haciendo cambios y falta probar el acceso con el LoginControl real.
-> Para actualizar: cierra `tecnm`, haz `git pull` y vuelve a ejecutar el instalador; conserva tus datos y tu
-> `database/.env.prod`. Instala desde una sola copia del repositorio por equipo.
+> **En desarrollo (diciembre de 2026).** Falta probar el acceso con el LoginControl real y la instalación en un servidor
+> Linux físico. Los datos de las capturas son ficticios. Usa una sola copia del repositorio por equipo.
 
 ---
 
@@ -46,23 +53,26 @@ bash database/instalar.sh --host localhost
 ```
 
 El instalador hace todo sin pedirte datos de acceso; esos se capturan [después de instalar](#después-de-instalar-el-acceso)
-(todos entran por LoginControl; no hay usuarios ni contraseñas locales):
+(todos entran por LoginControl; la única contraseña local es la del administrador, y es opcional):
 
 1. Revisa Docker y compila el comando `tecnm`.
 2. Genera secretos aleatorios y un certificado HTTPS con una CA propia.
 3. Levanta la base de datos, la API y las pantallas, y aplica el esquema.
-4. **Programa el respaldo diario** de las 02:00.
+4. **Programa los respaldos** (una tarea que despierta cada hora y sigue el plan; por omisión, un punto a las 02:00).
 
 Al terminar entra a **https://localhost:6010**. *(Este camino es para usar o desplegar el sistema. Si vas a
 programar, ve a [Desarrollo](#desarrollo): ahí no necesitas esta instalación.)* En un servidor, cambia `localhost` por su IP o nombre
 (`-HostName <IP-o-nombre>` en Windows, `--host <IP-o-nombre>` en Linux). Volver a ejecutar el instalador es seguro.
 
-> El instalador de Linux todavía no se ha probado en un servidor Linux real.
+> El instalador de Linux se probó completo en Ubuntu 24.04 dentro de un contenedor aislado (instalar, respaldar,
+> restaurar, actualizar y volver solo tras reiniciar). Falta probarlo en un servidor físico.
 
 ### Después de instalar: el acceso
 
-Mientras no conectes LoginControl solo se entra desde el servidor: `tecnm` → **E) Acceso al sistema**.
-Ese acceso se bloquea al conectar LoginControl, y la sección Administración pasa a pedir su contraseña.
+Mientras no conectes LoginControl se entra desde el servidor (`tecnm` → **E) Acceso al sistema**) o, desde cualquier equipo, con
+la contraseña del administrador local: créala con `tecnm admin password` (o **8) Administradores**). Esa contraseña también
+sirve si LoginControl se cae, y solo mientras no responda.
+El acceso desde el servidor se bloquea al conectar LoginControl, y la sección Administración pasa a pedir su contraseña.
 
 Para que entren los demás, registra el sitio (`https://<host>:6010`) en LoginControl y captura lo que te entregue, más
 los correos de quienes administran, en `tecnm` → **V) Editar configuración** (lo valida y lo aplica). A mano, en
@@ -80,6 +90,25 @@ Si lo editaste a mano, aplícalo con `tecnm start` (no `restart`, que no relee e
 
 ---
 
+## Las pantallas
+
+<table>
+<tr>
+<td width="50%"><img src="docs/imagenes/app-activos-claro.png" alt="Listado de activos con filtros por estado, tipo y ubicación"><br><b>Activos.</b> Filtra por estado, tipo o ubicación, e imprime etiquetas QR.</td>
+<td width="50%"><img src="docs/imagenes/app-activo-claro.png" alt="Ficha de un activo con su estado, responsable, mantenimiento y datos generales"><br><b>Ficha del equipo.</b> Quién lo tiene, dónde está y todo su historial.</td>
+</tr>
+<tr>
+<td><img src="docs/imagenes/app-tickets-claro.png" alt="Bandeja de tickets ordenada por prioridad y antigüedad"><br><b>Tickets.</b> Lo urgente arriba; a igual prioridad, lo más antiguo primero.</td>
+<td><img src="docs/imagenes/app-mantenimiento-claro.png" alt="Calendario de mantenimientos vencidos y próximos"><br><b>Mantenimiento.</b> Lo vencido y lo que viene, sin hojas aparte.</td>
+</tr>
+</table>
+
+También funciona en el celular y en modo oscuro:
+
+<p align="center"><img src="docs/imagenes/app-celular.png" alt="Inicio, activos y mantenimiento en un celular" width="760"></p>
+
+---
+
 ## Qué hace
 
 | Módulo | Qué resuelve |
@@ -94,103 +123,309 @@ Si lo editaste a mano, aplícalo con `tecnm start` (no `restart`, que no relee e
 | **Carga masiva** | Altas desde Excel o CSV en dos pasos (revisar y confirmar), todo o nada |
 | **Levantamiento físico** | Conteos por ubicación con escaneo y conciliación de diferencias |
 | **Software y licencias** | Programas, licencias por máquina e instalaciones con historial de versiones |
-| **Componentes** | RAM, disco y demás piezas de cada equipo, con historial de reemplazos |
+| **Componentes** | RAM, disco y demás piezas de cada equipo, con historial de reemplazos; se cambian solo en mantenimiento |
+| **Vale de resguardo** | Cada asignación genera un vale en PDF que el resguardante firma dibujando (en persona o desde su cuenta) o en papel y se sube escaneado; cambios de piezas en mantenimiento piden firmar de nuevo |
 | **Adquisiciones** | Proveedores, compras y garantías |
 | **Documentos** | Evidencias (PDF, JPG, PNG; máx. 5 MB) en incidentes, tickets, mantenimientos, bajas y compras |
 | **Etiquetas QR** | Hoja carta en PDF con las etiquetas de los activos seleccionados |
 | **Reportes y dashboard** | Inventario, ubicaciones, incidentes, mantenimientos y licencias en Excel y PDF; alertas de vencidos |
 | **Historial** | Bitácora de auditoría y línea de tiempo por activo |
 | **Usuarios** | El administrador asigna el rol Técnico; las cuentas nacen al entrar por LoginControl y los administradores salen de `ADMIN_EMAILS` |
+| **Avisos en vivo** | Campana y recuadro al momento, según el rol: ticket nuevo o asignado, mantenimiento vencido, vale por firmar, garantía por vencer. También como aviso de Windows si lo permites |
 | **Avisos por correo** *(opcional)* | Correos de tickets (nuevo, comentario, resuelto) por SMTP. Apagado por defecto (`MAIL_ENABLED=false`; `tecnm mail setup`) |
 | **Asistente IA** *(opcional)* | "Pregúntale" y conversión de archivos a la carga masiva. Apagado por defecto |
 
 ---
 
-## Cómo está armado
+## Cómo funciona
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/arquitectura-dark.svg">
+  <img src="docs/imagenes/arquitectura-light.svg" alt="Arquitectura: las pantallas pasan por nginx y la cadena de seguridad hasta los módulos, que escriben en PostgreSQL; avisos en vivo, asistente, tareas de fondo y el CLI alrededor" width="100%">
+</picture>
+
+El recorrido de un cambio, siguiendo las flechas verdes:
+
+1. La pantalla manda la petición por HTTPS a **nginx**, el único contenedor con puertos publicados.
+2. La **cadena de seguridad** revisa sesión, CSRF, límite de intentos y permiso. Sin permiso responde 403.
+3. El **módulo** valida los datos y aplica las reglas de negocio.
+4. El cambio y su registro en `audit_log` se guardan en **una sola transacción**: entran los dos o ninguno.
+5. Ya guardado, las personas interesadas reciben un **aviso en vivo**.
+
+### Puertos
+
+| Puerto | Qué es | Quién lo ve |
+| --- | --- | --- |
+| `6010` | Pantallas | La red |
+| `6011` | API, a través de nginx | La red |
+| Base de datos | PostgreSQL 18 | Nadie, salvo que le des puerto: solo en `127.0.0.1` |
+
+Se cambian con `tecnm ports`. El comando revisa el rango (1024-65535), que no se repitan y que estén libres.
+
+### Vida de un equipo
 
 ```mermaid
-flowchart LR
-    U([Navegador]) -->|":6010 pantallas"| W
-    U -->|":6011 API"| W
-    subgraph docker [Docker Compose]
-        W["web<br/>nginx + Vue 3<br/><i>los dos únicos puertos</i>"] -->|"proxy interno"| A["api<br/>ASP.NET Core · .NET 10<br/><i>sin puerto publicado</i>"]
-        A --> D[("db<br/>PostgreSQL 18<br/><i>sin puerto publicado</i>")]
-        A -.->|opcional| O["omniroute<br/>pasarela de IA"]
-    end
-    O -.->|HTTPS| P(["NVIDIA · Gemini · OpenAI…"])
+stateDiagram-v2
+    direction LR
+    [*] --> DISPONIBLE: alta
+    DISPONIBLE --> ASIGNADO: asignar
+    ASIGNADO --> DISPONIBLE: devolver
+    DISPONIBLE --> CON_FALLA: incidente
+    ASIGNADO --> CON_FALLA: incidente
+    CON_FALLA --> EN_MANTENIMIENTO: reparar
+    DISPONIBLE --> EN_MANTENIMIENTO: mantenimiento
+    ASIGNADO --> EN_MANTENIMIENTO: mantenimiento
+    EN_MANTENIMIENTO --> DISPONIBLE: listo
+    EN_MANTENIMIENTO --> ASIGNADO: listo, sigue asignado
+    EN_MANTENIMIENTO --> CON_FALLA: sigue fallando
+    DADO_DE_BAJA --> [*]
 ```
 
-- **Dos puertos, los dos en `web`**: `6010` sirve las pantallas y `6011` es la API (nginx la reenvía por dentro). La API
-  y la base de datos **no publican puertos**; viven en redes internas de Docker. Solo si lo pides, la base se publica en
-  `127.0.0.1` con `tecnm ports set --db <puerto>`. Los puertos se cambian con `tecnm ports`.
-- **Backend** en *vertical slices*: `Modules/<Modulo>/` con `<Modulo>Controller` (delgado), `<Modulo>Service`,
-  `<Modulo>DTOs`, `<Modulo>Validators` (FluentValidation) y `specs/`. Los services validan con `IValidationRunner` y
-  escriben dentro de `ITransactionRunner`. Sin SQL en código (vistas y funciones en `database.sql`) e idempotencia
-  opcional con el header `Idempotency-Key`. Cadena de conexión: `ConnectionStrings:DefaultConnection`.
-- **Base de datos primero**: `database.sql` es el esquema autoritativo y EF Core se genera a partir de él.
-- **Una escritura de negocio = una transacción** que incluye su registro en `audit_log`, con concurrencia optimista
-  por `Version` (409 en conflicto).
+A `DADO_DE_BAJA` se llega desde cualquier estado con un motivo, y ya no hay regreso. Un mantenimiento tiene su propio ciclo:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> PROGRAMADO: programar
+    [*] --> EN_CURSO: iniciar ahora
+    [*] --> COMPLETADO: registrar uno ya hecho
+    PROGRAMADO --> EN_CURSO: iniciar
+    EN_CURSO --> COMPLETADO: completar
+    PROGRAMADO --> CANCELADO: cancelar
+    EN_CURSO --> CANCELADO: cancelar
+```
+
+Solo puede haber un mantenimiento en curso por equipo. Detalle:
+[`maintenance.spec.md`](backend/Modules/Maintenance/specs/maintenance.spec.md).
+
+### Base de datos
+
+57 tablas en tercera forma normal. Cada tabla de negocio guarda quién y cuándo creó, cambió o borró el registro, y un número de
+versión para que dos personas no se pisen los cambios. Nada se borra físicamente. Una prueba automática lo revisa en
+cada base nueva.
+
+<details>
+<summary><b>Ver el diagrama completo (ER)</b></summary>
+
+[![Diagrama entidad-relación de las 57 tablas, agrupadas por tema](docs/imagenes/base-de-datos.svg)](docs/imagenes/base-de-datos.svg)
+
+Haz clic para abrirlo en grande. "+ auditoría" resume los 9 campos que se repiten en cada tabla.
+
+</details>
+
+### Con qué está hecho
 
 | Capa | Tecnología |
 | --- | --- |
-| Backend | C#, .NET 10, ASP.NET Core, EF Core (database-first), FluentValidation, ClosedXML, QuestPDF, QRCoder, PdfPig |
+| Backend | C#, .NET 10, ASP.NET Core, EF Core (database-first), FluentValidation, SignalR, ClosedXML, QuestPDF, QRCoder, PdfPig |
 | Frontend | Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Tailwind CSS 4, vue-router |
-| Datos | PostgreSQL 18 en Docker |
-| IA *(opcional)* | OmniRoute → proveedores externos. Sin modelo local: no hace falta tarjeta de video |
-| Autenticación | Cookies HttpOnly + CSRF, JWT solo con el rol, permisos resueltos en el servidor, login solo por LoginControl (cuenta institucional del TecNM) |
+| Datos | PostgreSQL 18 en Docker; `database.sql` es el esquema autoritativo |
+| IA *(opcional)* | OmniRoute con proveedores externos. Sin modelo local: no hace falta tarjeta de video |
+| Acceso | LoginControl, cookies HttpOnly con CSRF y permisos resueltos en el servidor |
+
+El backend va por módulos: `Modules/<Modulo>/` tiene su Controller (delgado), Service, DTOs, Validators y `specs/`.
+Más detalle: [`BACKEND_ARCHITECTURE.md`](BACKEND_ARCHITECTURE.md) y [`FRONTEND_ARCHITECTURE.md`](FRONTEND_ARCHITECTURE.md).
 
 ---
 
 ## El comando `tecnm`
 
-El instalador deja `tecnm` en tu PATH. Abre una terminal nueva y escribe `tecnm` para el **menú**
-(flechas ↑↓ y Enter; la tecla **?** lista todos los comandos). Cada opción muestra su comando directo.
+Todo el servidor se administra desde aquí. Abre una terminal nueva y escribe `tecnm`:
 
-El panel del menú y `tecnm status` muestran **dónde corre cada servicio** y marcan `○ apagado` lo que no está
-levantado:
+<p align="center"><img src="docs/imagenes/cli-menu.png" alt="Menú de tecnm: opciones a la izquierda; a la derecha, el estado de cada servicio y la explicación de la opción elegida" width="100%"></p>
 
-```text
-● Pantallas            https://localhost:6010
-● API                  https://localhost:6011
-● Base de datos        red interna de Docker
-○ Asistente IA         apagado
-○ Sandbox (pantallas)  apagado
+Muévete con ↑↓ y Enter, o pulsa la letra de la opción. Cada opción dice qué hace y su comando directo; las rojas
+interrumpen el servicio o reemplazan datos, y piden confirmación.
+
+### Todos los comandos
+
+**Servicio**
+
+| Comando | Qué hace |
+| --- | --- |
+| `tecnm` o `tecnm menu` | Abre el menú |
+| `tecnm status` | Contenedores, salud, direcciones, certificado, respaldos e IA. Sale con `1` si no está en línea |
+| `tecnm start` · `stop` · `restart` | Inicia, detiene o reinicia el sistema |
+| `tecnm logs --tail 200` | Últimas líneas de la API y la web (80 si no indicas) |
+| `tecnm help` | Todos los comandos, en la terminal |
+
+**Instalar y actualizar**
+
+| Comando | Qué hace |
+| --- | --- |
+| `tecnm install --host <IP-o-nombre>` | Primera instalación. Acepta `--admin-emails` y `--domains` |
+| `tecnm update --yes` | [Respalda, reconstruye y reinicia](#actualizar) con el código de la carpeta |
+| `tecnm ports` | Muestra los puertos |
+| `tecnm ports set --web 6010 --api 6011 --db 5435 --yes` | Los cambia; `--db off` deja la base sin publicar |
+| `tecnm cert` | Para quién es el certificado y cuándo vence |
+| `tecnm cert trust` | Confía en él en este equipo (Windows) |
+| `tecnm cert renew --yes` · `tecnm cert help` | Lo regenera · cómo instalarlo en otros equipos |
+
+**Quién entra**
+
+| Comando | Qué hace |
+| --- | --- |
+| `tecnm admin` | Muestra los administradores y los dominios de correo permitidos |
+| `tecnm admin --admin-emails a@x.mx,b@x.mx --domains x.mx` | Los cambia; aplica en el siguiente inicio de sesión |
+| `tecnm admin password` | Crea la contraseña del administrador local (mínimo 12 caracteres) |
+| `tecnm admin password remove --yes` | La quita |
+
+**Respaldos** ([cómo funcionan](#respaldos))
+
+| Comando | Qué hace |
+| --- | --- |
+| `tecnm backup` | Saca un respaldo ahora y lo copia al segundo destino |
+| `tecnm backup list` | Lista los puntos y en qué destino están |
+| `tecnm backup run` | Respalda solo si hubo cambios; `--force`, siempre; `--scheduled`, lo que toque según el plan |
+| `tecnm backup plan` | Muestra el plan |
+| `tecnm backup plan set …` | Lo cambia: `--hora` `--dias` `--extra` `--diarios` `--semanales` `--mensuales` `--principal` `--segundo` `--cpu` `--posponer` `--prioridad` |
+| `tecnm backup init` | Prepara un destino nuevo, por ejemplo un disco recién puesto |
+| `tecnm backup sync` | Copia al segundo destino lo que le falte |
+| `tecnm backup verify` | Revisa los dos destinos y repara uno con el otro; `--full` relee cada archivo |
+| `tecnm backup test-restore` | Restaura el último punto en un contenedor temporal. Producción no se toca |
+| `tecnm backup pin <punto>` · `unpin <punto>` | Protege un punto de la limpieza, o lo suelta |
+| `tecnm backup continuo` | Estado del respaldo continuo |
+| `tecnm backup continuo on` · `off` · `run` | Lo enciende, lo apaga o guarda en este momento |
+| `tecnm backup continuo set …` | Lo ajusta: `--cada` `--dias` `--completo` `--diferencial` `--tope` |
+| `tecnm backup reconstruir --hasta "AAAA-MM-DD HH:MM"` | Arma un punto con los datos de esa hora, sin tocar producción |
+| `tecnm restore --backup <punto> --yes` | **Reemplaza todos los datos** por los de un punto |
+| `tecnm restore --hasta "AAAA-MM-DD HH:MM" --yes` | **Reemplaza todos los datos** por los que había a esa hora |
+| `tecnm schedule-backup` | Programa la tarea automática. El instalador ya lo hace |
+
+**Asistente y correo** (opcionales)
+
+| Comando | Qué hace |
+| --- | --- |
+| `tecnm ai install` · `status` · `test` · `disable` | Enciende, revisa, prueba o apaga el asistente |
+| `tecnm ai keys list` · `add <proveedor>` · `remove <proveedor>` | Claves de los proveedores de IA |
+| `tecnm tecsito` | Platica con Tecsito en la terminal (Esc para salir) |
+| `tecnm mail setup` · `mail test <correo>` · `mail disable` | Avisos por correo (SMTP) |
+
+**Desarrollo**
+
+| Comando | Qué hace |
+| --- | --- |
+| `tecnm sandbox` | Base, API y pantallas de desarrollo en tu equipo |
+| `tecnm sandbox urls` | Direcciones para entrar como administrador y como usuario general |
+| `tecnm sandbox seed --count 1000` | Carga datos ficticios (100,000 de cada tipo si no indicas) |
+| `tecnm sandbox data` · `tecnm sandbox clear --yes` | Los cuenta · los borra |
+
+### Para scripts
+
+Con `--json` la respuesta es un solo objeto JSON. Los códigos de salida no cambian:
+
+| Código | Significa |
+| --- | --- |
+| `0` | Bien |
+| `1` | Falló |
+| `2` | Comando mal escrito |
+| `3` | Falta confirmar con `--yes` |
+| `4` | Falta un requisito: Docker o la instalación |
+
+Especificación completa: [`specs/deployment.spec.md`](specs/deployment.spec.md).
+
+### Actualizar
+
+```bash
+git pull
+tecnm update --yes
 ```
 
-| Quiero… | Comando |
+```mermaid
+flowchart LR
+    A[Respalda] -->|bien| B[Construye la versión nueva]
+    A -->|falla| X([No se actualiza])
+    B -->|bien| C[Detiene la API]
+    B -->|falla| Y([Sigue la versión anterior])
+    C --> D[Pone al día la base]
+    D -->|bien| E[Arranca la versión nueva]
+    D -->|falla| Z([Vuelve a arrancar la API anterior])
+    E --> F[Revisa la salud y los documentos]
+```
+
+La versión nueva se construye con el sistema encendido; el servicio se corta solo durante el cambio. El respaldo
+previo queda en la lista por si hay que regresar. Si cambió el propio comando `tecnm`,
+ciérralo y vuelve a ejecutar el instalador: conserva tus datos y tu configuración.
+
+---
+
+## Respaldos
+
+Hay dos tipos y se complementan:
+
+| | **Puntos** | **Continuo** |
+| --- | --- | --- |
+| Qué guarda | Una copia completa: base de datos y documentos | Los cambios de la base, cada pocos minutos |
+| Para qué | Volver a un respaldo concreto | Volver a una fecha y hora |
+| De inicio | Encendido, diario a las 02:00 | Apagado. Al encenderlo: cada 5 minutos, 7 días |
+| Se conserva | 48 horas de todo, 7 diarios, 4 semanales y 6 mensuales | Los días que elijas, de 1 a 60 |
+
+<p align="center"><img src="docs/imagenes/cli-respaldos.png" alt="Panel de respaldos: plan, acciones, último punto, segundo destino, última prueba y espacio" width="100%"></p>
+
+Todo se maneja en el panel (`tecnm` y la letra **P**). Cada domingo el sistema revisa los archivos y hace
+una **restauración de prueba** en un contenedor aparte. Si algo se atrasa o falla, `tecnm status` lo avisa.
+
+> [!IMPORTANT]
+> **Pon un segundo destino fuera del servidor** (disco externo o carpeta de red). Si el disco del servidor se daña, es la
+> única copia que queda. Docker y el servidor deben estar encendidos para respaldar.
+>
+> ```bash
+> tecnm backup plan set --segundo "E:\Respaldos"
+> ```
+
+### Encender el respaldo continuo
+
+```bash
+tecnm backup continuo on --cada 10 --dias 7
+```
+
+<p align="center"><img src="docs/imagenes/cli-continuo.png" alt="Opciones del respaldo continuo: frecuencia, días que conserva, día del completo y noches con diferencial" width="100%"></p>
+
+Hace un respaldo completo por semana, uno diferencial cada noche y guarda los cambios cada `1`, `2`, `5`, `10`, `15`, `30` o `60` minutos.
+
+### Recuperar los datos
+
+<p align="center"><img src="docs/imagenes/cli-restaurar.png" alt="Lista de respaldos del más nuevo al más viejo, con su tamaño y destino" width="100%"></p>
+
+| Qué pasó | Qué usar |
 | --- | --- |
-| Ver qué corre y dónde | `tecnm status` |
-| Iniciar · detener · reiniciar | `tecnm start` · `tecnm stop` · `tecnm restart` |
-| Ver logs | `tecnm logs --tail 200` |
-| **Actualizar** después de `git pull` | `tecnm update --yes` (respalda antes) |
-| Respaldar · listar · restaurar | `tecnm backup` · `tecnm backup list` · `tecnm restore --backup <fecha> --yes` |
-| Elegir los puertos | `tecnm ports` · `tecnm ports set --web 6010 --api 6011 --db 5435 --yes` |
-| Ver o cambiar quién es ADMIN | `tecnm admin` · `tecnm admin --admin-emails a@x.mx,b@x.mx --domains x.mx` (se aplica en el próximo login) |
-| Certificado HTTPS | `tecnm cert` · `tecnm cert trust` · `tecnm cert renew --yes` · `tecnm cert help` |
-| Programar el respaldo diario | `tecnm schedule-backup` (el instalador ya lo hace) |
-| Asistente IA | `tecnm ai install` · `status` · `test` · `disable` |
-| Hablar con Tecsito en la terminal | `tecnm tecsito` (Esc para salir; mientras LoginControl no esté conectado) |
-| API keys de la IA | `tecnm ai keys list` · `add <proveedor>` · `remove <proveedor>` (piden un código de ADMIN: Perfil → Generar código para la CLI) |
-| Desarrollar con recarga en caliente | `tecnm sandbox` |
-| Datos de prueba | `tecnm sandbox seed` (muestra el avance por tabla) · `tecnm sandbox data` (cuántos hay) · `tecnm sandbox clear --yes` · `tecnm sandbox urls` (cómo entrar como ADMIN y como usuario general) |
-| Todo lo demás | `tecnm help` |
+| Una actualización salió mal | `tecnm backup list` y `tecnm restore --backup <punto> --yes` |
+| Alguien cambió datos por error a las 11:20 | `tecnm restore --hasta "2026-12-15 11:19" --yes` |
+| Solo quieres comprobar que el respaldo sirve | `tecnm backup test-restore` |
 
-Todos los comandos aceptan `--json` (un objeto JSON en stdout) y devuelven códigos de salida estables:
-`0` bien · `1` falló · `2` uso incorrecto · `3` falta `--yes` · `4` falta un requisito (Docker, instalación).
-Detalle de cada comando: [`specs/deployment.spec.md`](specs/deployment.spec.md).
+> [!WARNING]
+> Restaurar reemplaza **todos** los datos actuales, también lo capturado después de ese momento. Antes de hacerlo, `tecnm` saca un
+> punto de seguridad para poder regresar.
 
-### Respaldos
+<details>
+<summary><b>Cómo está hecho por dentro</b></summary>
 
-`tecnm backup` guarda la base de datos (`pg_dump`) y los documentos en `database/backups/`, y conserva los últimos
-14. El instalador programa uno diario a las 02:00 (Programador de tareas en Windows, crontab en Linux) y
-`tecnm status` avisa si falta. `tecnm restore` saca un respaldo de seguridad antes de reemplazar los datos.
-**Copia los respaldos también fuera del servidor.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/respaldos-dark.svg">
+  <img src="docs/imagenes/respaldos-light.svg" alt="Componentes de los respaldos: origen, orquestador, escritura de puntos, cadena continua, verificación y destinos" width="100%">
+</picture>
 
-### Puertos
+Los archivos se guardan por su huella SHA-256, así que un documento repetido ocupa una sola vez. El manifiesto se
+escribe al final: un punto a medias nunca cuenta como bueno. Diseño:
+[`respaldos-programados`](specs/respaldos-programados.design.md) y [`respaldos-continuos`](specs/respaldos-continuos.design.md).
+Guía de operación: [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md), sección 11.
 
-Por omisión: pantallas `6010`, API `6011`. Con `tecnm ports` (menú **O**) eliges los tres: pantallas, API y base de
-datos. La base solo se publica en `127.0.0.1` y únicamente si le das un puerto. El comando valida el rango
-(1024-65535), que no se repitan y que estén libres, y reconstruye las pantallas porque llevan el puerto de la API fijo.
+</details>
+
+---
+
+## Roles
+
+| Rol | Puede |
+| --- | --- |
+| `ADMIN` | Todo: bajas, historial, reportes, carga masiva, software, compras, mantenimiento, tickets de todos y asignar el rol Técnico |
+| `TECNICO` | Atiende: ve y gestiona todos los tickets, incidentes y mantenimientos (sin borrarlos); ve activos, componentes, software, historial y ubicaciones |
+| `USUARIO_GENERAL` | Solo lo suyo: crea tickets, "Mis equipos", ubicaciones y el asistente |
+
+La cuenta se crea sola en el primer login por LoginControl. En cada entrada, un correo (de un dominio permitido) que
+está en `ADMIN_EMAILS` es ADMIN; quien era ADMIN y ya no está pasa a USUARIO_GENERAL; un TECNICO o USUARIO_GENERAL
+conserva su rol. El rol Técnico lo asigna un ADMIN en **Usuarios** (`/users`). Los permisos de cada rol son fijos (sin
+pantalla para editarlos): los deja exactos `scripts/solo-logincontrol.sql`, el último script.
 
 ---
 
@@ -205,7 +440,7 @@ tiene el permiso `assistant.use`. Si está apagado, el resto del sistema funcion
 > masiva** se envían a esos terceros. **En esta entrega el asistente queda desactivado** hasta revisar la política de
 > privacidad y retención de cada proveedor con la institución.
 
-- **Pregúntale**: botón flotante que responde con datos actuales usando las mismas consultas y permisos que las
+- **Pregúntale a Tecsito**: ya sabe quién eres, tu rol y qué equipos tienes asignados, así que no te lo pregunta. Responde con datos actuales usando las mismas consultas y permisos que las
   pantallas. No genera SQL ni escribe en la base. Un ticket solo se crea cuando la persona pulsa **Crear ticket**.
 - **Carga masiva con IA**: convierte un Excel, CSV, PDF o foto de un oficio a la plantilla oficial para revisarla.
 - **Protecciones**: lo que cada rol puede consultar lo decide el código, no el modelo; se limpian caracteres
@@ -225,11 +460,10 @@ Mistral…); ninguno es obligatorio:
 - **Menú:** `tecnm` → **I** → **Claves API**. Pide un **código de un solo uso** que un administrador genera entrando al
   inventario con LoginControl (**Perfil → Generar código para la CLI**; vale 5 minutos) y ahí se ven (enmascaradas),
   agregan, cambian y quitan las claves.
-- **Sin menú:**
+- **Sin menú** (la primera línea es el código; la segunda, la clave):
 
   ```bash
-  printf '%s\n%s\n' '<contraseña-admin>' '<api-key>' \
-    | tecnm ai keys add openai --model gpt-4o-mini --admin <usuario> --password-stdin
+  printf '%s\n%s\n' '<código-de-un-solo-uso>' '<api-key>' | tecnm ai keys add openai --model gpt-4o-mini --code-stdin
   ```
 
   `--model` solo hace falta con proveedores distintos de NVIDIA y Gemini.
@@ -240,25 +474,10 @@ Antes de encenderlo con datos institucionales reales, lee el [aviso de privacida
 
 ---
 
-## Roles
-
-| Rol | Puede |
-| --- | --- |
-| `ADMIN` | Todo: bajas, historial, reportes, carga masiva, software, compras, mantenimiento, tickets de todos y asignar el rol Técnico |
-| `TECNICO` | Atiende: ve y gestiona todos los tickets, incidentes y mantenimientos (sin borrarlos); ve activos, componentes, software, historial y ubicaciones |
-| `USUARIO_GENERAL` | Solo lo suyo: crea tickets, "Mis equipos", ubicaciones y el asistente |
-
-La cuenta se crea sola en el primer login por LoginControl. En cada entrada, un correo (de un dominio permitido) que
-está en `ADMIN_EMAILS` es ADMIN; quien era ADMIN y ya no está pasa a USUARIO_GENERAL; un TECNICO o USUARIO_GENERAL
-conserva su rol. El rol Técnico lo asigna un ADMIN en **Usuarios** (`/users`). Los permisos de cada rol son fijos (sin
-pantalla para editarlos): los deja exactos `scripts/solo-logincontrol.sql`, el último script.
-
----
-
 ## Desarrollo
 
 Programar y desplegar son **dos caminos distintos**. Para programar no necesitas el instalador completo (ese construye
-las imágenes de producción, el certificado HTTPS, los puertos y el respaldo diario): usas el sandbox, que corre la API
+las imágenes de producción, el certificado HTTPS, los puertos y la tarea de respaldos): usas el sandbox, que corre la API
 y las pantallas directo en tu máquina con recarga en caliente. Docker solo levanta la base de datos.
 
 | | **Programar** (sandbox) | **Desplegar / usar** (producción) |
@@ -326,42 +545,9 @@ Para trabajar la API a mano o entender qué hace el sandbox. Puertos: BD en `127
 docker compose -f database/docker-compose.yml --env-file database/.env up -d
 ```
 
-**2. Esquema y scripts SQL.** El orden autoritativo está en [`scripts/README.md`](scripts/README.md). Todos son
-idempotentes:
-
-| # | Script | Nota |
-| --- | --- | --- |
-| 1 | `database.sql` (raíz) | Esquema completo |
-| 2 | `seed-database.sql` | Catálogos |
-| 3 | `seed-permissions.sql` | Matriz de permisos |
-| 4 | `seed-documents.sql` | Tabla y reglas de documentos |
-| 5 | `add-procurement-permission.sql` | |
-| 6 | `add-incidents-permissions.sql` | |
-| 7 | `seed-users-view-permission.sql` | |
-| 8 | `add-auth-sessions.sql` | Sesiones y vínculo con LoginControl |
-| 9 | `add-logincontrol-provider.sql` | **Nuevo.** Login central TecNM (provider `logincontrol`) |
-| 10 | `add-tickets.sql` | Mesa de ayuda |
-| — | `add-maintenance-fields.sql` | **OBSOLETO: no ejecutar** (lo sustituye `add-maintenance-workflow.sql`) |
-| 11 | `add-inventory-counts.sql` | Levantamiento físico |
-| 12 | `add-admin-permissions.sql` | |
-| 13 | `add-user-permission-grants.sql` | **Nuevo.** Permisos delegados a una persona, con vencimiento |
-| 14 | `add-locations-view-permission.sql` | |
-| 15 | `add-assistant-permission.sql` | |
-| 16 | `add-assistant-ticket-permission.sql` | |
-| 18 | `deactivate-system-account.sql` | |
-| 20 | `add-app-users-lower-indexes.sql` | |
-| 21 | `add-license-user-assignments.sql` | **Nuevo.** Licencias por equipo o por persona |
-| 22 | `add-maintenance-workflow.sql` | Flujo de mantenimiento |
-| 23 | `add-maintenance-permissions.sql` | |
-| 24 | `add-sso-auth-source.sql` | **Nuevo.** Cuentas SSO sin contraseña (alta por LoginControl) |
-| — | `seed-locations-demo.sql` | OPCIONAL, solo desarrollo: árbol de ejemplo |
-| — | `seed-assistant-demo.sql` | OPCIONAL, solo desarrollo: fabricantes y modelos de ejemplo |
-| 25 | `add-central-session.sql`, `add-cli-auth-codes.sql` | Sesión central de LoginControl y códigos de un solo uso de la CLI |
-| 26 | `add-mail-outbox.sql` | Bandeja de salida del correo (sin uso con el correo apagado) |
-| 27 | `add-timeline-views-and-row-locks.sql` | Vistas de línea de tiempo y bloqueo de fila del activo. **Antes de desplegar la API** |
-| 28 | `add-tecnico-role.sql` | **Nuevo.** Rol TECNICO y permisos `users.import`, `users.roles.assign` |
-| 29 | `solo-logincontrol.sql` | **Siempre el último.** Matriz fija de ADMIN, TECNICO y USUARIO_GENERAL; bajas lógicas auditadas, sin borrar filas (excepciones en el script) |
-| — | `check-migracion-logincontrol.sql` | Solo lectura: qué le falta a una BD existente y qué cambiaría `solo-logincontrol.sql` |
+**2. Esquema y scripts SQL.** Primero `database.sql` y después los de `scripts/`, en el orden de
+[`scripts/README.md`](scripts/README.md), que es la única lista válida. Son idempotentes, y `solo-logincontrol.sql` va
+siempre al final. Para una base que ya existe, `check-migracion-logincontrol.sql` dice qué le falta sin cambiar nada.
 
 Linux o macOS (Bash). Aplica los obligatorios en ese orden, leído de `scripts/README.md` para no duplicarlo:
 
@@ -457,7 +643,7 @@ así que las cookies funcionan sin configurar CORS).
 REQUIRE_DOCKER_TESTS=1 dotnet test backend/TecnmInventario.slnx --filter "Category!=Eval&Category!=EvalEngine"
 ```
 
-- Unos **760 casos**, rápidos (en memoria) y de integración. Los de integración levantan un PostgreSQL real con Testcontainers, así que **necesitan Docker**.
+- Más de **1,100 casos**, rápidos (en memoria) y de integración. Los de integración levantan un PostgreSQL real con Testcontainers, así que **necesitan Docker**.
 - Con `REQUIRE_DOCKER_TESTS=1` fallan en lugar de omitirse si no hay Docker (lo usa el CI).
 - Solo la suite rápida en memoria:
   `dotnet test backend/TecnmInventario.slnx --filter "Category!=Integration&Category!=Eval&Category!=EvalEngine"`.
@@ -467,7 +653,7 @@ REQUIRE_DOCKER_TESTS=1 dotnet test backend/TecnmInventario.slnx --filter "Catego
 **Frontend** (desde `frontend/`):
 
 ```bash
-npm test           # lógica pura de varios módulos (97 casos)
+npm test           # lógica pura de varios módulos (133 casos)
 npm run build      # vue-tsc + vite
 npm run lint       # eslint
 ```
@@ -542,7 +728,7 @@ Variables obligatorias, proxy inverso y HTTPS: [`docs/DESPLIEGUE.md`](docs/DESPL
 | `El puerto N ya está ocupado` | Elige otro: `tecnm ports set --web … --api … --yes` |
 | La API no arranca tras reconstruir | `tecnm logs`. Fuera de Development exige `AllowedHosts`, `Jwt:Secret` largo y `CookieSecure=true`; el compose ya los trae |
 | El navegador avisa que el sitio no es seguro (`ERR_CERT_AUTHORITY_INVALID`) | En este equipo: `tecnm cert trust` (el instalador lo ofrece con `localhost`). En otros: instala `database/certs/ca.crt` (`tecnm cert help`) |
-| No sé si todo está bien | `tecnm status`: muestra cada servicio, el certificado, el último respaldo y si el diario está programado |
+| No sé si todo está bien | `tecnm status`: muestra cada servicio, el certificado, el último respaldo, si la tarea de respaldo está programada y los avisos de respaldos |
 
 ---
 
@@ -558,35 +744,13 @@ Variables obligatorias, proxy inverso y HTTPS: [`docs/DESPLIEGUE.md`](docs/DESPL
 ├── scripts/        # SQL de seeds y permisos, idempotentes (orden en scripts/README.md)
 ├── specs/          # Especificaciones transversales (despliegue, health); las de módulo: backend/Modules/<Modulo>/specs/
 ├── plans/          # Hojas de ruta y pendientes
-├── docs/           # Despliegue y notas de seguridad
+├── docs/           # Despliegue, notas de seguridad e imágenes de este README
 ├── odd/            # Seguimiento de trabajos largos (flujo ODD del template TecNM)
 ├── database.sql    # Esquema completo de PostgreSQL (autoritativo)
 ├── AGENTS.md · CONTRIBUTING.md · SECURITY.md
 ├── BACKEND_ARCHITECTURE.md · FRONTEND_ARCHITECTURE.md · DIAGRAMA_ER.md
 └── .githooks/      # Hook pre-commit (gitleaks)
 ```
-
-<details>
-<summary><b>Ciclo de vida de un mantenimiento</b></summary>
-
-```text
-PROGRAMADO ──iniciar──▶ EN_CURSO ──completar──▶ COMPLETADO
-    │                      │
-    └──────cancelar────────┴──────────────────▶ CANCELADO
-registro retroactivo ─────────────────────────▶ COMPLETADO
-```
-
-- **Programar** a una fecha; **iniciar** (el activo pasa a `EN_MANTENIMIENTO`) o **iniciar ahora** sin programar.
-- **Completar** o **cancelar** con motivo: el activo vuelve a circular según sus incidentes y su asignación.
-- **Registro retroactivo**: para algo que ya se hizo; nace `COMPLETADO` y no cambia el estado del activo.
-- Un solo mantenimiento en curso por activo. No se da de baja un activo con uno en curso; los programados se
-  cancelan con la baja.
-- **Calendario** de vencidos, próximos y preventivos sin programar (30, 60 o 90 días).
-- Permisos: `maintenance.view`, `maintenance.manage`, `maintenance.delete`.
-
-Especificación: [`backend/Modules/Maintenance/specs/maintenance.spec.md`](backend/Modules/Maintenance/specs/maintenance.spec.md).
-
-</details>
 
 ---
 

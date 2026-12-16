@@ -16,7 +16,7 @@ internal static class SandboxData
     public const int DefaultCount = 100_000;
     public const int MaxCount = 1_000_000;
 
-    // Tipos, estados, fabricantes, modelos y ubicaciones se toman al azar de los que ya existen: sin inventar catálogos.
+    // Estados, modelos (con su tipo y fabricante) y ubicaciones se toman al azar de los que ya existen: sin inventar catálogos.
     // ON CONFLICT: repetir con un número mayor solo agrega los que faltan.
     internal const string SeedSql = """
         SET search_path TO inventario, public;
@@ -25,17 +25,16 @@ internal static class SandboxData
         WITH c AS (
           SELECT (SELECT array_agg(asset_type_id) FROM asset_types WHERE NOT is_deleted) AS t,
                  (SELECT array_agg(asset_status_id) FROM asset_statuses) AS s,
-                 (SELECT array_agg(manufacturer_id) FROM manufacturers WHERE NOT is_deleted) AS m,
                  (SELECT array_agg(model_id) FROM models WHERE NOT is_deleted) AS d,
                  (SELECT array_agg(location_id) FROM locations WHERE NOT is_deleted) AS l
         )
-        INSERT INTO assets (inventory_code, asset_type_id, asset_status_id, manufacturer_id, model_id,
+        INSERT INTO assets (inventory_code, asset_status_id, model_id,
                             current_location_id, serial_number, hostname, notes, created_at)
         SELECT 'SBX-' || lpad(g::text, 6, '0'),
-               c.t[1 + floor(random() * cardinality(c.t))::int],
                c.s[1 + floor(random() * cardinality(c.s))::int],
-               c.m[1 + floor(random() * cardinality(c.m))::int],
-               c.d[1 + floor(random() * cardinality(c.d))::int],
+               -- 3FN: el modelo trae tipo y fabricante coherentes; sin modelos, el "Genérico" de un tipo.
+               CASE WHEN cardinality(c.d) > 0 THEN c.d[1 + floor(random() * cardinality(c.d))::int]
+                    ELSE generic_model_id(c.t[1 + floor(random() * cardinality(c.t))::int]) END,
                c.l[1 + floor(random() * cardinality(c.l))::int],
                upper(substr(md5(g::text || 'sbx'), 1, 12)),
                'sbx-eq-' || lpad(g::text, 6, '0'),
@@ -77,8 +76,8 @@ internal static class SandboxData
         \warn @listo :ROW_COUNT
 
         \warn @paso 5 11 Compras
-        INSERT INTO acquisitions (supplier_id, purchase_order, invoice_number, acquired_at, subtotal, tax_amount, total_amount, notes)
-        SELECT p.supplier_id, 'SBX-OC-' || a.code, 'SBX-F-' || a.code, current_date - a.g % 900, 1000, 160, 1160, 'sandbox'
+        INSERT INTO acquisitions (supplier_id, purchase_order, invoice_number, acquired_at, subtotal, tax_amount, notes)
+        SELECT p.supplier_id, 'SBX-OC-' || a.code, 'SBX-F-' || a.code, current_date - a.g % 900, 1000, 160, 'sandbox'
         FROM a JOIN suppliers p ON p.name = 'SBX Proveedor ' || a.code
         WHERE NOT EXISTS (SELECT 1 FROM acquisitions q WHERE q.invoice_number = 'SBX-F-' || a.code AND q.notes = 'sandbox');
         \warn @listo :ROW_COUNT

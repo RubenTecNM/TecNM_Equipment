@@ -88,8 +88,9 @@ permitidos). Devuelve solo lo que el rol del usuario puede usar. Agregar una cap
 | `resumen_inventario` | `GetDashboardSummaryQuery` | `dashboard.view` |
 | `novedades` (incidentes y tickets desde una fecha; cada parte con su permiso) | `GetIncidentsQuery` + `GetTicketsQuery` | — |
 | `mis_equipos` (equipos asignados al que pregunta, con sus tickets y el técnico de cada uno) | `GetMyAssetsQuery` + `GetTicketsQuery` | — |
-| `proponer_ticket` (borrador de ticket; **no escribe**: la tarjeta del panel lo crea con `POST /api/tickets` al confirmar; sin `assets.view` solo liga equipos de `mis_equipos`) | `GetMyAssetsQuery` (si indica equipo) | `assistant.tickets.propose` (USUARIO_GENERAL; ADMIN también, tiene todos) |
+| `proponer_ticket` (borrador de ticket; **no escribe**: la tarjeta del panel lo crea con `POST /api/tickets` al confirmar; sin `assets.view` solo liga equipos de `mis_equipos`; si ya hay un ticket abierto igual (`TicketGuard`) devuelve `ticket_existente` y no arma borrador; si el borrador no trae equipo, la tarjeta pregunta cuál de "Mis equipos" falla u "Otro") | `GetMyAssetsQuery` (si indica equipo) | `assistant.tickets.propose` (USUARIO_GENERAL; ADMIN también, tiene todos) |
 | `proponer_incidente` (etapa 4: borrador de incidente sobre un equipo concreto; **no escribe**: la tarjeta lo crea con `POST /api/incidents` al confirmar y avisa que el equipo quedará CON_FALLA; tipo y prioridad del catálogo, MEDIA por omisión) | — (resuelve el código con el catálogo de activos) | `incidents.create` |
+| `buscar_usuarios` (quiénes son técnicos o administradores, cuántas cuentas hay por rol; sin correos ni datos personales) | `GetUsersQuery` + conteo por rol sobre `app_users` | `users.view` |
 | `buscar_manual` (RAG) | `ManualIndex` | — |
 
 Cambios a queries existentes (parámetros opcionales al final, sin afectar a la pantalla): `GetAssetsQuery.ManufacturerId`

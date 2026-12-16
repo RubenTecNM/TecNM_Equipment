@@ -9,7 +9,7 @@ public partial class Model
 
     public long? ManufacturerId { get; set; }
 
-    public long? AssetTypeId { get; set; }
+    public long AssetTypeId { get; set; }
 
     public string ModelName { get; set; } = null!;
 
@@ -29,7 +29,7 @@ public partial class Model
 
     public int Version { get; set; }
 
-    public virtual AssetType? AssetType { get; set; }
+    public virtual AssetType AssetType { get; set; } = null!;
 
     public virtual ICollection<Asset> Assets { get; set; } = new List<Asset>();
 

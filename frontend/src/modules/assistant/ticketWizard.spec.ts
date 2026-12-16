@@ -1,7 +1,7 @@
 // Tests del ticket guiado de Tecsito (node --test). Ejecutar desde frontend/: npm test
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TECSITO_TAG, buildDraft, emptyAnswers, progressLabel, stepComplete, toCreatePayload } from './ticketWizard.ts'
+import { TECSITO_TAG, buildDraft, emptyAnswers, progressLabel, stepComplete, toCreatePayload, withEquipment } from './ticketWizard.ts'
 
 const laptop = { assetId: 10, inventario: 'TEC-0010', tipo: 'Laptop', marca: 'Dell', modelo: 'Latitude 5420', serie: 'SN123', ubicacion: 'Lab de redes' }
 
@@ -57,5 +57,25 @@ describe('ticket guiado', () => {
 
   test('el título va en una sola línea (la API rechaza saltos de línea)', () => {
     assert.equal(toCreatePayload(buildDraft({ ...complete(), title: ' No prende\r\nni enciende\tel led ' })!).title, 'No prende ni enciende el led')
+  })
+})
+
+describe('borrador del chat sin equipo', () => {
+  const draft = { categoria_id: 1, categoria: 'Equipo', titulo: 'No prende', descripcion: 'Desde ayer', activo_id: null, equipo: null }
+  const mine = { assetId: 10, inventoryCode: 'TEC-0010', assetTypeName: 'Laptop', manufacturerName: 'Dell', modelName: 'Latitude 5420', serialNumber: 'SN123', locationName: 'Lab de redes' }
+
+  test('elegir uno de mis equipos lo liga y agrega sus datos a la descripción', () => {
+    const d = withEquipment(draft, mine)
+    assert.equal(d.activo_id, 10)
+    assert.equal(d.equipo, 'TEC-0010')
+    assert.match(d.descripcion!, /^Desde ayer\n\nDatos del equipo:\n- Tipo: Laptop/)
+    assert.equal(toCreatePayload(d).assetId, 10)
+  })
+
+  test('"Otro" deja el ticket sin equipo', () => {
+    const d = withEquipment(draft, null)
+    assert.equal(d.activo_id, null)
+    assert.equal(d.descripcion, 'Desde ayer')
+    assert.equal(toCreatePayload(d).assetId, undefined)
   })
 })

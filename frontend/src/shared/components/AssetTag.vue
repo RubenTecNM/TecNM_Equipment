@@ -20,8 +20,9 @@ const sizes = {
   md: 'border-t-2 border-t-foreground px-1.5 py-1 text-[0.8125rem]',
   lg: 'border-t-4 border-t-foreground px-2.5 py-1.5 text-2xl font-medium',
 }
+// En pantallas táctiles el enlace mide 44 px de alto (área cómoda de tocar).
 const linkClasses =
-  'transition-colors duration-150 hover:border-accent hover:border-t-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+  'max-md:min-h-[44px] max-md:px-2 transition-colors duration-150 hover:border-accent hover:border-t-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 </script>
 
 <template>

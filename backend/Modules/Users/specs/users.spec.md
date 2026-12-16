@@ -19,8 +19,8 @@ licencias, tickets, incidentes, mantenimientos), el **alta previa** desde el dir
 | Rol | Quién | Permisos |
 | --- | --- | --- |
 | `ADMIN` | Correo de un dominio de `Auth:AllowedEmailDomains` que está en `Auth:AdminEmails` (se recalcula en cada login) | Todos (incluye `users.import` y `users.roles.assign`) |
-| `TECNICO` | Lo asigna un ADMIN desde la app; el login lo respeta | `tickets.create`, `tickets.manage`, `incidents.view`, `incidents.create`, `incidents.resolve`, `maintenance.view`, `maintenance.manage`, `assets.view`, `components.manage`, `software.manage`, `history.view`, `locations.view`, `users.view`, `assistant.use`, `assistant.tickets.propose` |
-| `USUARIO_GENERAL` | Cualquier otra cuenta institucional (alumnos y maestros) | `tickets.create`, `locations.view`, `assistant.use`, `assistant.tickets.propose` |
+| `TECNICO` | Lo asigna un ADMIN desde la app; el login lo respeta | `tickets.create`, `tickets.manage`, `incidents.view`, `incidents.create`, `incidents.resolve`, `maintenance.view`, `maintenance.manage`, `assets.view`, `assignments.manage`, `components.manage`, `software.manage`, `history.view`, `locations.view`, `users.view`, `assistant.use`, `assistant.tickets.propose`, `notifications.use` |
+| `USUARIO_GENERAL` | Cualquier otra cuenta institucional (alumnos y maestros) | `tickets.create`, `locations.view`, `assistant.use`, `assistant.tickets.propose`, `notifications.use` |
 
 Los permisos por rol son **fijos** (no hay pantalla de roles ni de permisos): `scripts/add-tecnico-role.sql` crea el rol
 TECNICO y los permisos nuevos de ADMIN, y `scripts/solo-logincontrol.sql` (el último de `scripts/README.md`) deja la
