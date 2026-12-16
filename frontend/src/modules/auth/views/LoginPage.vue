@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { authApi } from '../../../shared/api/auth'
+import { ApiError } from '../../../shared/api/http'
 import BrandMark from '../../../shared/components/BrandMark.vue'
 
 // Códigos que devuelve el receptor de LoginControl en /login?error=... (CentralLoginHandler).
@@ -21,10 +22,27 @@ const loaded = ref(false)
 const serverDown = ref(false)
 const devLogins = ref<{ label: string; email: string }[]>([])
 const otherEmail = ref('')
+const localAdmin = ref(false)
+const password = ref('')
+const entering = ref(false)
 const goTo = (url: string) => window.location.assign(url)
 
 // El simulador hace el recorrido completo de LoginControl (ticket, código, canje) y vuelve con la sesión abierta.
 const devLaunch = (email: string) => `/api/modules/dev-launch?email=${encodeURIComponent(email)}`
+
+async function enterLocal() {
+  if (entering.value || !password.value) return
+  entering.value = true
+  error.value = ''
+  try {
+    await authApi.localLogin(password.value)
+    goTo('/')
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'No se pudo entrar. Vuelve a intentarlo.'
+    password.value = ''
+    entering.value = false
+  }
+}
 
 onMounted(() => {
   authApi
@@ -32,6 +50,7 @@ onMounted(() => {
     .then((info) => {
       centralLoginUrl.value = info.centralLoginUrl
       devLogins.value = info.devLogins ?? []
+      localAdmin.value = info.localAdmin
     })
     .catch(() => (serverDown.value = true))
     .finally(() => (loaded.value = true))
@@ -70,6 +89,29 @@ onMounted(() => {
     <p v-else-if="loaded && devLogins.length === 0" class="mt-8 text-center text-sm text-muted-foreground">
       El acceso con LoginControl no está configurado en este servidor.
     </p>
+
+    <!-- Acceso de respaldo: el servidor solo lo ofrece sin LoginControl o mientras no responde. -->
+    <form v-if="localAdmin" class="mt-6 border-t border-border pt-6" aria-labelledby="local-login" @submit.prevent="enterLocal">
+      <h2 id="local-login" class="text-sm font-semibold text-foreground">Entrar como administrador local</h2>
+      <p v-if="centralLoginUrl" class="mt-1 text-sm text-muted-foreground">LoginControl no responde en este momento.</p>
+      <label for="local-password" class="mt-3 block text-sm font-medium text-foreground">Contraseña</label>
+      <input
+        id="local-password"
+        v-model="password"
+        type="password"
+        autocomplete="current-password"
+        maxlength="200"
+        required
+        class="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-card px-3 text-base text-foreground"
+      />
+      <button
+        type="submit"
+        :disabled="entering"
+        class="mt-3 min-h-[44px] w-full cursor-pointer rounded-lg border border-border px-4 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-muted disabled:cursor-wait disabled:opacity-60"
+      >
+        {{ entering ? 'Entrando…' : 'Entrar' }}
+      </button>
+    </form>
 
     <!-- Solo con el simulador de LoginControl (Development + DevStub): nunca llega en producción. -->
     <section v-if="devLogins.length > 0" class="mt-6 rounded-lg border-2 border-dashed border-state-maintenance bg-state-maintenance/10 p-4" aria-labelledby="dev-login">

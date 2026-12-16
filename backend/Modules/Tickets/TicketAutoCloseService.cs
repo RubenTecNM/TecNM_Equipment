@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using TecnmInventario.Api.Common.Notifications;
 using TecnmInventario.Api.Data;
 
 namespace TecnmInventario.Api.Modules.Tickets;
@@ -34,8 +35,9 @@ public sealed class TicketAutoCloseService : BackgroundService
             {
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var context = scope.ServiceProvider.GetRequiredService<TecnmInventarioDbContext>();
+                var notifier = scope.ServiceProvider.GetRequiredService<INotifier>();
                 var closed = await TicketAutoCloser.CloseExpiredAsync(
-                    context, _options.Value.AutoCloseDays, DateTime.UtcNow, _logger, stoppingToken);
+                    context, _options.Value.AutoCloseDays, DateTime.UtcNow, _logger, stoppingToken, notifier);
                 if (closed > 0)
                     _logger.LogInformation("Cierre automático: {Count} ticket(s) cerrados.", closed);
             }

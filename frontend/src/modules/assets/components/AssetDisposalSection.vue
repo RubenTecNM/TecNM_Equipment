@@ -35,6 +35,8 @@ const dateFieldId = useId()
 const dictamenFieldId = useId()
 
 const disposal = ref<AssetDisposalInfo | null>(null)
+const disposalError = ref('')
+const loadingDisposal = ref(false)
 const open = ref(false)
 const reasonId = ref('')
 const folio = ref('')
@@ -63,13 +65,22 @@ function checkMaintenance() {
     .finally(() => current === maintenanceRequest && (checkingMaintenance.value = false))
 }
 
+function loadDisposal() {
+  disposalError.value = ''
+  loadingDisposal.value = true
+  assetsApi
+    .disposal(props.asset.assetId)
+    .then((d) => (disposal.value = d))
+    .catch((err) => (disposalError.value = err instanceof ApiError ? err.message : 'No se pudieron cargar los datos de la baja.'))
+    .finally(() => (loadingDisposal.value = false))
+}
+
 watch(
   isDisposed,
   (disposed) => {
     disposal.value = null
-    if (disposed) {
-      assetsApi.disposal(props.asset.assetId).then((d) => (disposal.value = d)).catch(() => (disposal.value = null))
-    }
+    disposalError.value = ''
+    if (disposed) loadDisposal()
   },
   { immediate: true },
 )
@@ -141,7 +152,11 @@ async function downloadAct() {
       <UiButton v-if="disposal" :disabled="downloading" @click="downloadAct">{{ downloading ? 'Generando…' : 'Descargar acta (PDF)' }}</UiButton>
     </div>
     <p v-if="actError" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ actError }}</p>
-    <UiLoading v-if="!disposal">Cargando datos de la baja…</UiLoading>
+    <div v-if="disposalError" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ disposalError }}</span>
+      <UiButton :disabled="loadingDisposal" @click="loadDisposal">Reintentar</UiButton>
+    </div>
+    <UiLoading v-else-if="!disposal">Cargando datos de la baja…</UiLoading>
     <dl v-else class="grid gap-x-8 gap-y-3 sm:grid-cols-2">
       <UiField label="Folio del acta" :value="disposal.folio" />
       <UiField label="Motivo" :value="disposal.reasonName" />

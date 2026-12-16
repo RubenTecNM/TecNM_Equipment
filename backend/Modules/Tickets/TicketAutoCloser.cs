@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TecnmInventario.Api.Common.Audit;
 using TecnmInventario.Api.Common.Domain;
+using TecnmInventario.Api.Common.Notifications;
 using TecnmInventario.Api.Common.Security;
 using TecnmInventario.Api.Core.Entities;
 using TecnmInventario.Api.Data;
@@ -24,7 +25,8 @@ public static class TicketAutoCloser
         int autoCloseDays,
         DateTime nowUtc,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        INotifier? notifier = null)
     {
         var systemUserId = await context.AppUsers
             .Where(u => u.Username == SystemUsername)
@@ -93,7 +95,22 @@ public static class TicketAutoCloser
                     newData: new { comment.TicketCommentId, comment.TicketId, comment.AuthorId, comment.IsInternal },
                     cancellationToken);
 
+                IReadOnlyList<long> recipients = [];
+                if (notifier is not null)
+                {
+                    recipients = await notifier.AddAsync(
+                        NotificationTypes.TicketAutoclosed,
+                        new NotificationContext(null, TicketId: ticket.TicketId),
+                        "Tu ticket se cerró automáticamente",
+                        $"No hubo respuesta en {autoCloseDays} días después de resolverse.",
+                        $"/tickets/{ticket.TicketId}",
+                        cancellationToken,
+                        ownTransaction: true);
+                }
+
                 await transaction.CommitAsync(cancellationToken);
+                if (notifier is not null && recipients.Count > 0)
+                    await notifier.NudgeAsync(recipients, CancellationToken.None);
                 closed++;
             }
             catch (DbUpdateConcurrencyException)

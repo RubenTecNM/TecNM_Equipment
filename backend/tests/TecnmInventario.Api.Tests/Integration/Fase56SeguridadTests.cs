@@ -384,8 +384,8 @@ public sealed class Fase56SeguridadTests : PostgresTestBase
         {
             var adminId = await InsertUserAsync("sd56_admin", "ADMIN");
             AssetId = await Db.ScalarAsync<long>("""
-                INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id)
-                SELECT 'SD56-A1', at.asset_type_id, s.asset_status_id
+                INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id)
+                SELECT 'SD56-A1', inventario.generic_model_id(at.asset_type_id), s.asset_status_id
                 FROM inventario.asset_types at
                 CROSS JOIN inventario.asset_statuses s
                 WHERE at.code = 'PC' AND s.code = 'CON_FALLA'

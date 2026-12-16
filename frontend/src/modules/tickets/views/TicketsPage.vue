@@ -92,28 +92,26 @@ const filters = computed<TicketFilters>(() => ({
 
 // Solo cuenta la última petición (cambiar de pestaña rápido no mezcla resultados).
 let requestId = 0
-watch(
-  [filters, page],
-  () => {
-    const current = ++requestId
-    loading.value = true
-    ticketsApi
-      .list(filters.value, page.value)
-      .then((list) => {
-        if (current !== requestId) return
-        error.value = ''
-        result.value = list
-      })
-      .catch((err) => {
-        if (current !== requestId) return
-        error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar los tickets.'
-      })
-      .finally(() => {
-        if (current === requestId) loading.value = false
-      })
-  },
-  { immediate: true },
-)
+function load() {
+  const current = ++requestId
+  loading.value = true
+  error.value = ''
+  ticketsApi
+    .list(filters.value, page.value)
+    .then((list) => {
+      if (current !== requestId) return
+      error.value = ''
+      result.value = list
+    })
+    .catch((err) => {
+      if (current !== requestId) return
+      error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar los tickets.'
+    })
+    .finally(() => {
+      if (current === requestId) loading.value = false
+    })
+}
+watch([filters, page], load, { immediate: true })
 
 const emptyText = computed(() => {
   if (debouncedSearch.value || categoryFilter.value) return 'Ningún ticket coincide con la búsqueda.'
@@ -175,7 +173,10 @@ const emptyText = computed(() => {
       </div>
     </div>
 
-    <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <UiButton :disabled="loading" @click="load">Reintentar</UiButton>
+    </div>
 
     <UiLoading v-if="loading && !result">Cargando tickets…</UiLoading>
 

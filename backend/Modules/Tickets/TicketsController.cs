@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using TecnmInventario.Api.Common.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TecnmInventario.Api.Common.Pagination;
@@ -65,6 +67,7 @@ public class TicketsController : ControllerBase
 
     [HttpPost]
     [Authorize(Policy = "tickets.create")]
+    [EnableRateLimiting(RateLimitPolicies.TicketCreate)]
     public async Task<ActionResult<CreateTicketResponse>> CreateTicket(
         CreateTicketCommand command,
         CancellationToken cancellationToken)

@@ -15,6 +15,8 @@ public partial class TecnmInventarioDbContext
     // Correo saliente (scripts/add-mail-outbox.sql).
     public virtual DbSet<MailOutbox> MailOutbox { get; set; }
 
+    public virtual DbSet<CustodyVoucher> CustodyVouchers { get; set; }
+
     public virtual DbSet<UserExternalLogin> UserExternalLogins { get; set; }
 
     // Mesa de ayuda (scripts/add-tickets.sql). Mismo criterio que arriba:
@@ -24,6 +26,9 @@ public partial class TecnmInventarioDbContext
     public virtual DbSet<TicketComment> TicketComments { get; set; }
 
     public virtual DbSet<TicketCategory> TicketCategories { get; set; }
+
+    // Notificaciones (scripts/add-notifications.sql). Mapeo a mano, fuera del scaffold.
+    public virtual DbSet<Notification> Notifications { get; set; }
 
     // Vistas de línea de tiempo y funciones de bloqueo (scripts/add-timeline-views-and-row-locks.sql).
     public virtual DbSet<AssetTimelineRef> AssetTimelineRefs { get; set; }
@@ -89,6 +94,9 @@ public partial class TecnmInventarioDbContext
             "LicenseType",
             "LocationType",
             "MaintenanceType",
+            // 3FN (normalize-3nf.sql): Asset.ModelId es REQUERIDA; un modelo borrado
+            // sigue identificando tipo y fabricante de sus equipos.
+            "Model",
             "MovementReason",
             "RelationType",
             "Service",
@@ -180,6 +188,37 @@ public partial class TecnmInventarioDbContext
             entity.HasOne(e => e.ExpectedLocation).WithMany()
                 .HasForeignKey(e => e.ExpectedLocationId)
                 .OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(e => e.NotificationId);
+            entity.ToTable("notifications", "inventario");
+
+            entity.Property(e => e.NotificationId).UseIdentityAlwaysColumn().HasColumnName("notification_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Type).HasMaxLength(40).HasColumnName("type");
+            entity.Property(e => e.Title).HasMaxLength(160).HasColumnName("title");
+            entity.Property(e => e.Body).HasMaxLength(500).HasColumnName("body");
+            entity.Property(e => e.Link).HasMaxLength(300).HasColumnName("link");
+            entity.Property(e => e.EntityType).HasMaxLength(40).HasColumnName("entity_type");
+            entity.Property(e => e.EntityId).HasColumnName("entity_id");
+            entity.Property(e => e.DedupeKey).HasMaxLength(120).HasColumnName("dedupe_key");
+            entity.Property(e => e.ReadAt).HasColumnName("read_at");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+            entity.Property(e => e.UpdatedBy).HasColumnName("updated_by");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.IsDeleted).HasColumnName("is_deleted");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+            entity.Property(e => e.DeletedBy).HasColumnName("deleted_by");
+            entity.Property(e => e.Version).HasDefaultValue(1).HasColumnName("version");
+
+            entity.HasOne(e => e.User).WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("notifications_user_id_fkey");
         });
 
         modelBuilder.Entity<TicketCategory>(entity =>
@@ -302,6 +341,41 @@ public partial class TecnmInventarioDbContext
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         });
 
+        modelBuilder.Entity<CustodyVoucher>(entity =>
+        {
+            entity.HasKey(e => e.CustodyVoucherId);
+            entity.ToTable("custody_vouchers", "inventario");
+
+            entity.Property(e => e.CustodyVoucherId).UseIdentityAlwaysColumn().HasColumnName("custody_voucher_id");
+            entity.Property(e => e.AssetAssignmentId).HasColumnName("asset_assignment_id");
+            entity.Property(e => e.Reason).HasMaxLength(30).HasColumnName("reason");
+            entity.Property(e => e.Status).HasMaxLength(20).HasColumnName("status");
+            entity.Property(e => e.ContentSnapshot).HasColumnType("jsonb").HasColumnName("content_snapshot");
+            entity.Property(e => e.PreviousVoucherId).HasColumnName("previous_voucher_id");
+            entity.Property(e => e.GeneratedAt).HasColumnName("generated_at");
+            entity.Property(e => e.SignMethod).HasMaxLength(10).HasColumnName("sign_method");
+            entity.Property(e => e.SignChannel).HasMaxLength(20).HasColumnName("sign_channel");
+            entity.Property(e => e.WitnessedBy).HasColumnName("witnessed_by");
+            entity.Property(e => e.SignedAt).HasColumnName("signed_at");
+            entity.Property(e => e.DocumentId).HasColumnName("document_id");
+            entity.Property(e => e.FileSha256).HasMaxLength(64).IsFixedLength().HasColumnName("file_sha256");
+            entity.Property(e => e.ClosedAt).HasColumnName("closed_at");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+            entity.Property(e => e.UpdatedBy).HasColumnName("updated_by");
+            entity.Property(e => e.Version).HasDefaultValue(1).HasColumnName("version");
+
+            entity.HasOne(e => e.AssetAssignment).WithMany()
+                .HasForeignKey(e => e.AssetAssignmentId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_custody_vouchers_assignment");
+            entity.HasOne(e => e.WitnessedByNavigation).WithMany()
+                .HasForeignKey(e => e.WitnessedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_custody_vouchers_witnessed_by");
+        });
+
         modelBuilder.Entity<RefreshToken>(entity =>
         {
             entity.HasKey(e => e.RefreshTokenId);
@@ -319,7 +393,6 @@ public partial class TecnmInventarioDbContext
             entity.Property(e => e.ReplacedById).HasColumnName("replaced_by_id");
             entity.Property(e => e.CreatedIp).HasColumnName("created_ip");
             entity.Property(e => e.UserAgent).HasMaxLength(512).HasColumnName("user_agent");
-            entity.Property(e => e.CentralUserId).HasColumnName("central_user_id");
             entity.Property(e => e.CentralSessionId).HasColumnName("central_session_id");
             entity.Property(e => e.CentralSessionExpiresAt).HasColumnName("central_session_expires_at");
 

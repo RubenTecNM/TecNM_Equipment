@@ -10,7 +10,8 @@ export const procurementApi = {
   acquisitions: (pageNumber = 1) => http.get<PagedResult<AcquisitionSummary>>(`/api/acquisitions?pageNumber=${pageNumber}&pageSize=20`),
   acquisition: (id: number) => http.get<AcquisitionDetail>(`/api/acquisitions/${id}`),
   createAcquisition: (input: AcquisitionInput) => http.post<{ acquisitionId: number }>('/api/acquisitions', input),
-  deleteAcquisition: (a: AcquisitionSummary) => http.delete(`/api/acquisitions/${a.acquisitionId}?expectedVersion=${a.version}`),
+  deleteAcquisition: (a: Pick<AcquisitionSummary, 'acquisitionId' | 'version'>) =>
+    http.delete(`/api/acquisitions/${a.acquisitionId}?expectedVersion=${a.version}`),
 
   // Buscador de activos para ligarlos a la compra (assets.view).
   searchAssets: (search: string) =>

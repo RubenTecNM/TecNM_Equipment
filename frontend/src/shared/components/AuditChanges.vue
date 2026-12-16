@@ -27,11 +27,36 @@ const FIELD_LABEL: Record<string, string> = {
 }
 const HIDDEN = new Set(['Subject', 'Version'])
 
+// Códigos internos que se muestran con su nombre legible (roles, estados).
+const VALUE_LABEL: Record<string, string> = {
+  ADMIN: 'Administrador',
+  TECNICO: 'Técnico',
+  USUARIO_GENERAL: 'Usuario general',
+  DISPONIBLE: 'Disponible',
+  ASIGNADO: 'Asignado',
+  EN_MANTENIMIENTO: 'En mantenimiento',
+  CON_FALLA: 'Con falla',
+  DADO_DE_BAJA: 'Dado de baja',
+  ABIERTO: 'Abierto',
+  EN_ATENCION: 'En atención',
+  ESPERANDO_USUARIO: 'Esperando al usuario',
+  EN_DIAGNOSTICO: 'En diagnóstico',
+  EN_REPARACION: 'En reparación',
+  RESUELTO: 'Resuelto',
+  CERRADO: 'Cerrado',
+  CANCELADO: 'Cancelado',
+  PROGRAMADO: 'Programado',
+  EN_CURSO: 'En curso',
+  COMPLETADO: 'Completado',
+}
+
 function show(value: unknown): string {
   if (value === undefined) return '—'
   if (value === null) return 'vacío'
   if (typeof value === 'boolean') return value ? 'sí' : 'no'
-  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+  if (typeof value === 'object') return JSON.stringify(value)
+  const text = String(value)
+  return VALUE_LABEL[text] ?? text
 }
 
 const rows = computed(() => {

@@ -18,15 +18,22 @@ internal static class StatusDashboard
                 : !s.Installed ? new(Health.Warning, "Servicio", "no instalado: opción 9")
                 : s.Healthy ? new(Health.Up, "Servicio", "en línea") : new(Health.Down, "Servicio", "detenido o sin responder"),
             s.DockerAvailable ? new(Health.Up, "Docker", "conectado") : new(Health.Down, "Docker", "no responde: inícialo"),
-            .. s.Services.Select(v => new Row(v.Running ? Health.Up : Health.Off, v.Name, v.Running ? v.Where : "apagado")),
+            .. s.Services.Select(v => v.Warning is { } w ? new Row(Health.Warning, v.Name, w) : new Row(v.Running ? Health.Up : Health.Off, v.Name, v.Running ? v.Where : "apagado")),
             s.CertificateDaysLeft is not { } days ? new(Health.Off, "Certificado", "no hay")
                 : new(days < 30 ? Health.Warning : Health.Up, "Certificado", days < 0 ? "vencido" : $"vence en {days} días"),
             s.LastBackup is null ? new(s.Installed ? Health.Warning : Health.Off, "Último respaldo", "ninguno")
-                : new(Health.Up, "Último respaldo", BackupDashboard.Date(s.LastBackup)),
-            s.BackupScheduled ? new(Health.Up, "Respaldo diario", "programado (02:00)")
-                : new(s.Installed ? Health.Warning : Health.Off, "Respaldo diario", "no programado: opción P"),
+                : new(s.BackupWarnings is { Count: > 0 } ? Health.Warning : Health.Up, "Último respaldo", BackupDashboard.Date(s.LastBackup)),
+            // La tarea de Windows o cron solo despierta cada hora a ver si toca algo: lo que importa es cuándo toca.
+            .. !s.BackupScheduled ? [new(s.Installed ? Health.Warning : Health.Off, "Respaldo del plan", "no programado: opción P")]
+                : s.PlanBackup is { } b ? [Backup("Respaldo del plan", b)] : Array.Empty<Row>(),
+            .. s.ContinuousBackup is { } c ? [Backup("Respaldo continuo", c)] : Array.Empty<Row>(),
+            // Avisos del panel de respaldos (sin punto, copia atrasada, prueba, dañados, limpieza).
+            .. (s.BackupWarnings ?? []).Select(w => new Row(Health.Warning, "Aviso de respaldo", w)),
         ];
     }
+
+    private static Row Backup(string label, BackupLine b) =>
+        new(b.Aviso ? Health.Warning : b.Activo ? Health.Up : Health.Off, label, b.Texto);
 
     /// <param name="brief">Solo el servicio y lo que pide atención (ventanas chicas).</param>
     public static List<Span[]> Lines(StatusInfo? status, int width, bool brief, TimeSpan now)

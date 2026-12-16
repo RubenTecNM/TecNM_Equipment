@@ -52,8 +52,15 @@ public sealed class ManualIndex
             .ToList();
     }
 
-    /// <summary>Palabras significativas con un recorte simple de plurales y conjugaciones comunes.</summary>
-    private static IEnumerable<string> Terms(string text) => AiText.Tokens(text).Select(Stem).Where(t => t.Length > 2);
+    /// <summary>
+    /// Palabras significativas con un recorte simple de plurales y conjugaciones comunes. Se cuentan las
+    /// repeticiones (AiText.Tokens devuelve un conjunto: usarlo aquí dejaba todo en tf=1 y el título no pesaba).
+    /// </summary>
+    private static IEnumerable<string> Terms(string text) => AiText.WordsOf(text)
+        .Select(Stem).Where(t => t.Length > 2 && !DocStop.Contains(t));
+
+    private static readonly HashSet<string> DocStop =
+    ["los", "las", "del", "que", "por", "para", "con", "como", "una", "uno", "sus", "mas"];
 
     /// <summary>
     /// Términos de la pregunta: sin palabras vacías de pregunta y con sinónimos agregados (no reemplazados).
@@ -77,6 +84,8 @@ public sealed class ManualIndex
         ["registro"] = "registrar", ["registre"] = "registrar", ["nuevo"] = "alta", ["nuevos"] = "alta", ["agregar"] = "alta",
         ["doy"] = "dar", ["asigno"] = "asignar", ["presto"] = "asignar", ["password"] = "contrasena",
         ["administrador"] = "roles", ["rol"] = "roles", ["tecsito"] = "asistente",
+        ["cuenta"] = "usuario", ["creo"] = "crear", ["crea"] = "crear",
+        ["borro"] = "borrado", ["eliminar"] = "borrado",
     };
 
     // shortcut: raíz aproximada para español (dar/doy/da no se unen); suficiente para un manual chico.

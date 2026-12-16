@@ -35,8 +35,9 @@ const filters = computed<DisposalFilters>(() => ({
 }))
 
 let requestId = 0
+const retryKey = ref(0)
 watch(
-  [filters, page],
+  [filters, page, retryKey],
   () => {
     const current = ++requestId
     disposalApi
@@ -80,7 +81,10 @@ watch(
       </select>
     </div>
 
-    <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <UiButton @click="retryKey++">Reintentar</UiButton>
+    </div>
     <UiLoading v-if="!result && !error">Cargando bajas…</UiLoading>
 
     <div v-else-if="result && result.items.length === 0" class="rounded-lg border border-dashed border-border p-8 text-center">

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -8,16 +9,17 @@ using Microsoft.Extensions.Options;
 
 namespace TecnmInventario.Api.Common.Security;
 
-/// <summary>Nombres de las políticas de límite por IP (atributos [EnableRateLimiting]).</summary>
+/// <summary>Nombres de las políticas de límite (atributos [EnableRateLimiting]): por IP, salvo las altas de ticket, por persona.</summary>
 public static class RateLimitPolicies
 {
     public const string Login = "auth-login";
     public const string Refresh = "auth-refresh";
+    public const string TicketCreate = "tickets-create";
 }
 
 /// <summary>
 /// Perímetro HTTP: IP real detrás de un proxy (ForwardedHeaders) y límites de
-/// intentos por IP (RateLimiter del framework).
+/// intentos (RateLimiter del framework).
 /// </summary>
 public static class PerimeterSecurityExtensions
 {
@@ -54,10 +56,12 @@ public static class PerimeterSecurityExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddPolicy(RateLimitPolicies.Login, context => FixedWindowByIp(context,
+            options.AddPolicy(RateLimitPolicies.Login, context => FixedWindow(context, ClientPartitionKey(context),
                 RateLimitPolicies.Login, o => (o.LoginPermitLimit, o.LoginWindowSeconds)));
-            options.AddPolicy(RateLimitPolicies.Refresh, context => FixedWindowByIp(context,
+            options.AddPolicy(RateLimitPolicies.Refresh, context => FixedWindow(context, ClientPartitionKey(context),
                 RateLimitPolicies.Refresh, o => (o.RefreshPermitLimit, o.RefreshWindowSeconds)));
+            options.AddPolicy(RateLimitPolicies.TicketCreate, context => FixedWindow(context, UserPartitionKey(context),
+                RateLimitPolicies.TicketCreate, o => (o.TicketCreatePermitLimit, o.TicketCreateWindowSeconds)));
             options.OnRejected = WriteRejectionAsync;
         });
 
@@ -68,13 +72,17 @@ public static class PerimeterSecurityExtensions
     public static string ClientPartitionKey(HttpContext context)
         => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
-    private static RateLimitPartition<string> FixedWindowByIp(
-        HttpContext context, string policy, Func<RateLimitingOptions, (int Permits, int WindowSeconds)> select)
+    /// <summary>Partición por persona (exige UseAuthentication antes de UseRateLimiter); sin sesión, la IP.</summary>
+    private static string UserPartitionKey(HttpContext context)
+        => context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value is { } userId ? $"user:{userId}" : ClientPartitionKey(context);
+
+    private static RateLimitPartition<string> FixedWindow(
+        HttpContext context, string partitionKey, string policy, Func<RateLimitingOptions, (int Permits, int WindowSeconds)> select)
     {
         var (permits, windowSeconds) = select(
             context.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value);
 
-        return RateLimitPartition.GetFixedWindowLimiter($"{policy}:{ClientPartitionKey(context)}", _ =>
+        return RateLimitPartition.GetFixedWindowLimiter($"{policy}:{partitionKey}", _ =>
             new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permits,

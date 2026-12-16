@@ -106,6 +106,12 @@ function draftOf(message: ChatMessage): TicketDraft | null {
   return (step?.data?.borrador as TicketDraft | undefined) ?? null
 }
 
+// proponer_ticket encontró uno abierto sobre lo mismo (TicketGuard): se enlaza ese en vez de un borrador.
+function existingTicketOf(message: ChatMessage): { ticket_id: number; titulo: string } | null {
+  const step = message.steps.findLast((s) => s.tool === 'proponer_ticket' && !s.error && s.data?.ticket_existente)
+  return (step?.data?.ticket_existente as { ticket_id: number; titulo: string } | undefined) ?? null
+}
+
 // Igual para proponer_incidente (etapa 4).
 function incidentDraftOf(message: ChatMessage): IncidentDraft | null {
   const step = message.steps.findLast((s) => s.tool === 'proponer_incidente' && !s.error && s.data?.borrador)
@@ -293,6 +299,12 @@ function onKeydown(event: KeyboardEvent) {
                     <AnswerText :text="message.text" />
                   </div>
                   <TicketDraftCard v-if="draftOf(message)" :draft="draftOf(message)!" />
+                  <p v-else-if="existingTicketOf(message)" role="status" class="mt-3 rounded-lg border border-border bg-background p-3 text-sm text-foreground">
+                    Ya tienes abierto el ticket «{{ existingTicketOf(message)!.titulo }}».
+                    <RouterLink :to="{ name: 'ticket-detail', params: { ticketId: existingTicketOf(message)!.ticket_id } }" class="font-semibold text-primary underline">
+                      Ver {{ ticketNumber(existingTicketOf(message)!.ticket_id) }}
+                    </RouterLink>
+                  </p>
                   <IncidentDraftCard v-if="incidentDraftOf(message)" :draft="incidentDraftOf(message)!" />
                   <StepEvidence :steps="message.steps" />
                 </div>

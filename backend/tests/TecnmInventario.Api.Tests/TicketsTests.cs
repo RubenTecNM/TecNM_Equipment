@@ -151,7 +151,7 @@ public class TicketsTests
             new IncidentPriority { IncidentPriorityId = 4, Code = IncidentPriorityCodes.Critica, Name = "Crítica", CreatedAt = now, UpdatedAt = now, Version = 1 },
             new AssetStatus { AssetStatusId = 1, Code = AssetStatusCodes.Disponible, Name = "Disponible", CreatedAt = now, UpdatedAt = now, Version = 1 },
             new AssetType { AssetTypeId = 1, Code = "PC", Name = "PC", CreatedAt = now, UpdatedAt = now, Version = 1 },
-            new Asset { AssetId = 10, InventoryCode = "TEC-0010", AssetTypeId = 1, AssetStatusId = 1, CreatedAt = now, UpdatedAt = now, Version = 1 },
+            new Asset { AssetId = 10, InventoryCode = "TEC-0010", ModelId = TestModels.Generic(context), AssetStatusId = 1, CreatedAt = now, UpdatedAt = now, Version = 1 },
             new IncidentType { IncidentTypeId = 1, Code = "HARD", Name = "Hardware", CreatedAt = now, UpdatedAt = now, Version = 1 },
             new IncidentStatus { IncidentStatusId = 1, Code = IncidentStatusCodes.Abierto, Name = "Abierto", CreatedAt = now, UpdatedAt = now, Version = 1 },
             new Incident { IncidentId = 20, AssetId = 10, IncidentTypeId = 1, IncidentPriorityId = 1, IncidentStatusId = 1, ReportedBy = UserBId, Title = "No enciende", ReportedAt = now, CreatedAt = now, UpdatedAt = now, Version = 1 });
@@ -195,6 +195,48 @@ public class TicketsTests
         var e = ActivityEvents.From(row, "Técnico Prueba");
         Assert.Equal(("RESUELTO", "tec", "Cambio de fuente", "Técnico Prueba"), (e.Status, e.AssignedTo, e.Note, e.PerformedBy));
         Assert.DoesNotContain("PasswordHash", System.Text.Json.JsonSerializer.Serialize(e));
+    }
+
+    // Duplicados y exceso (TicketGuard): mismo solicitante, ticket abierto, mismo problema.
+    [Fact]
+    public async Task Duplicado_del_mismo_equipo_o_mismo_titulo_es_409_con_el_ticket_abierto()
+    {
+        var h = new Harness().As(UserAId, "USUARIO_GENERAL");
+        h.AssignAsset(10, UserAId);
+        var first = await h.Create("No prende", assetId: 10);
+
+        var sameAsset = await Assert.ThrowsAsync<ConflictException>(() => h.Create("Otra cosa del equipo", assetId: 10));
+        Assert.Contains(TicketMail.Number(first.TicketId), sameAsset.Message);
+
+        var noAsset = await h.Create("Sin internet");
+        var sameTitle = await Assert.ThrowsAsync<ConflictException>(() => h.Create("  SIN INTERNET "));
+        Assert.Contains(TicketMail.Number(noAsset.TicketId), sameTitle.Message);
+
+        // Otro usuario con el mismo título no choca; un ticket cerrado tampoco bloquea.
+        h.As(UserBId, "USUARIO_GENERAL");
+        await h.Create("Sin internet");
+        h.As(UserAId, "USUARIO_GENERAL");
+        h.ForceStatus(noAsset.TicketId, TicketStatusCodes.Cancelado);
+        await h.Create("Sin internet");
+        Assert.Equal(4, h.Context.Tickets.Count());
+    }
+
+    [Fact]
+    public async Task Mas_de_diez_tickets_en_24_horas_es_429_salvo_quien_atiende_tickets()
+    {
+        var h = new Harness().As(UserAId, "USUARIO_GENERAL");
+        for (var i = 1; i <= 10; i++) await h.Create($"Problema {i}");
+
+        var ex = await Assert.ThrowsAsync<TooManyRequestsException>(() => h.Create("Problema 11"));
+        Assert.Equal(TicketGuard.LimitMessage, ex.Message);
+
+        // Los de hace más de 24 horas ya no cuentan.
+        foreach (var t in h.Context.Tickets) t.CreatedAt = DateTime.UtcNow.AddHours(-25);
+        h.Context.SaveChanges();
+        await h.Create("Problema 11");
+
+        h.As(TechnicianId, "ADMIN_TEC");
+        for (var i = 1; i <= 11; i++) await h.Create($"Levantado por técnico {i}");
     }
 
     [Fact]

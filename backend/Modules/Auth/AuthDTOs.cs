@@ -15,6 +15,13 @@ public sealed record CentralLoginResponse(string RedirectUrl);
 /// <summary>Entrada del administrador local con el código de un solo uso de la CLI; solo mientras LoginControl no esté configurado.</summary>
 public sealed record LocalAdminLoginCommand(string? Code);
 
+/// <summary>Entrada del administrador local con la contraseña que se fija con <c>tecnm admin password</c>.</summary>
+public sealed record LocalPasswordLoginCommand(string? Password)
+{
+    // Un record imprime sus propiedades: la contraseña nunca debe llegar a un log.
+    public override string ToString() => nameof(LocalPasswordLoginCommand);
+}
+
 /// <summary>Perfil y permisos efectivos del usuario autenticado.</summary>
 public sealed record GetMeQuery;
 
@@ -23,7 +30,8 @@ public sealed record GetProvidersQuery;
 
 /// <param name="CentralLoginUrl">Portal de LoginControl si está configurado (el acceso empieza allí: el usuario abre el inventario desde su panel); null si no.</param>
 /// <param name="DevLogins">Entradas de prueba del simulador de LoginControl; solo en Development con DevStub, null en cualquier otro caso.</param>
-public sealed record GetProvidersResponse(string? CentralLoginUrl = null, IReadOnlyList<DevLogin>? DevLogins = null);
+/// <param name="LocalAdmin">El administrador local puede entrar ahora con su contraseña (la tiene y LoginControl no está o no responde).</param>
+public sealed record GetProvidersResponse(string? CentralLoginUrl = null, IReadOnlyList<DevLogin>? DevLogins = null, bool LocalAdmin = false);
 
 public sealed record DevLogin(string Label, string Email);
 

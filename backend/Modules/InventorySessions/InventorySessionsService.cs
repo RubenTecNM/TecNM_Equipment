@@ -4,6 +4,7 @@ using TecnmInventario.Api.Common.Audit;
 using TecnmInventario.Api.Common.Behaviors;
 using TecnmInventario.Api.Common.Domain;
 using TecnmInventario.Api.Common.Errors;
+using TecnmInventario.Api.Common.Notifications;
 using TecnmInventario.Api.Common.Pagination;
 using TecnmInventario.Api.Common.Security;
 using TecnmInventario.Api.Core.Entities;
@@ -19,19 +20,22 @@ public sealed class InventorySessionsService
     private readonly IAuditLogService _auditLog;
     private readonly IValidationRunner _validation;
     private readonly ITransactionRunner _transactions;
+    private readonly INotifier? _notifier;
 
     public InventorySessionsService(
         TecnmInventarioDbContext context,
         ICurrentUserService currentUser,
         IAuditLogService auditLog,
         IValidationRunner validation,
-        ITransactionRunner transactions)
+        ITransactionRunner transactions,
+        INotifier? notifier = null)
     {
         _context = context;
         _currentUser = currentUser;
         _auditLog = auditLog;
         _validation = validation;
         _transactions = transactions;
+        _notifier = notifier;
     }
 
     
@@ -191,6 +195,35 @@ public sealed class InventorySessionsService
                 newData: new { session.Status, session.EndedAt, PendingMarkedNotFound = pending.Count },
                 cancellationToken);
 
+            if (_notifier is not null)
+            {
+                // Resumen para los ADMIN y, a cada persona que contó, solo las suyas.
+                var byChecker = await _context.InventoryRecords
+                    .Where(r => r.InventorySessionId == session.InventorySessionId && r.Found == false)
+                    .GroupBy(r => r.CheckedBy)
+                    .Select(g => new { CheckedBy = g.Key, Count = g.Count() })
+                    .ToListAsync(cancellationToken);
+                var link = $"/inventory/{session.InventorySessionId}";
+
+                if (byChecker.Count > 0)
+                    await _notifier.AddAsync(
+                        NotificationTypes.InventoryDifferences,
+                        new NotificationContext(userId),
+                        "Diferencias en el levantamiento",
+                        $"{session.Name}: {byChecker.Sum(c => c.Count)} equipo(s) con diferencia.",
+                        link,
+                        cancellationToken);
+
+                foreach (var checker in byChecker.Where(c => c.CheckedBy is not null))
+                    await _notifier.AddAsync(
+                        NotificationTypes.InventoryDifferences,
+                        new NotificationContext(userId, CheckedById: checker.CheckedBy),
+                        "Diferencias en tu conteo",
+                        $"{session.Name}: {checker.Count} equipo(s) que revisaste con diferencia.",
+                        link,
+                        cancellationToken);
+            }
+
             return new CloseInventorySessionResponse(session.InventorySessionId, session.Status, pending.Count, session.Version);
     
         }, cancellationToken);
@@ -303,7 +336,7 @@ public sealed class InventorySessionsService
             .Select(r => new
             {
                 r.InventoryRecordId, r.AssetId, r.Asset.InventoryCode,
-                AssetTypeName = r.Asset.AssetType.Name,
+                AssetTypeName = r.Asset.Model.AssetType.Name,
                 AssetStatusCode = r.Asset.AssetStatus.Code,
                 AssetVersion = r.Asset.Version,
                 r.Asset.CurrentLocationId,

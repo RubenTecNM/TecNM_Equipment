@@ -3,9 +3,12 @@ import { AssistantWidget } from '../../modules/assistant'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../../shared/components/BrandMark.vue'
+import NotificationAlerts from '../../shared/components/NotificationAlerts.vue'
+import NotificationBell from '../../shared/components/NotificationBell.vue'
 import ThemeToggle from '../../shared/components/ThemeToggle.vue'
 import NavIcon from '../../shared/components/NavIcon.vue'
 import { useAuth } from '../../shared/hooks/useAuth'
+import { formatNumber } from '../../shared/utils/format'
 import { NAV_GROUPS, type NavEntry } from '../router/route-meta'
 
 const { session, logout, hasPermission } = useAuth()
@@ -53,12 +56,23 @@ function isActive(to: string): boolean {
 // La pestaña se desliza hasta la sección activa; sin sección en el menú (p. ej. Mi perfil) no se muestra.
 const navEl = ref<HTMLElement | null>(null)
 const tab = ref<{ top: number; height: number } | null>(null)
+// Pista de que el menú sigue abajo (en pantallas bajas hay entradas ocultas).
+const moreBelow = ref(false)
+function updateScrollHint() {
+  const el = navEl.value
+  moreBelow.value = !!el && el.scrollHeight - el.scrollTop - el.clientHeight > 8
+}
 async function placeTab() {
   await nextTick()
   const link = navEl.value?.querySelector<HTMLElement>('[aria-current="page"]')
   tab.value = link ? { top: link.offsetTop, height: link.offsetHeight } : null
+  updateScrollHint()
 }
-onMounted(placeTab)
+onMounted(() => {
+  placeTab()
+  window.addEventListener('resize', updateScrollHint)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', updateScrollHint))
 watch([() => route.path, groups, menuOpen], placeTab)
 
 const initial = computed(() =>
@@ -94,6 +108,14 @@ async function handleLogout() {
 
 <template>
   <div class="flex min-h-screen">
+    <!-- Enlace de salto: con teclado se llega al contenido sin recorrer el menú. -->
+    <a
+      href="#contenido"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary focus:shadow-lg"
+    >
+      Saltar al contenido
+    </a>
+
     <!-- Barra móvil -->
     <header class="fixed inset-x-0 top-0 z-20 flex items-center justify-between bg-sidebar px-4 py-2.5 md:hidden">
       <span class="flex items-center gap-2 font-display text-base font-semibold text-sidebar-foreground">
@@ -101,6 +123,7 @@ async function handleLogout() {
         TecNM Tickets and Inv
       </span>
       <span class="flex items-center">
+        <NotificationBell on-sidebar />
         <ThemeToggle on-sidebar />
         <button
           type="button"
@@ -130,47 +153,58 @@ async function handleLogout() {
         <span class="whitespace-nowrap font-display text-sm font-semibold">TecNM Tickets and Inv</span>
       </div>
 
-      <!-- Sin barra de desplazamiento visible: cortaría la pestaña activa (se desplaza igual). -->
-      <nav
-        ref="navEl"
-        class="relative isolate flex-1 overflow-y-auto pb-3 pl-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-label="Navegación principal"
-      >
-        <!-- Pestaña del color del contenido que "sale" del menú, como la ceja de un expediente. -->
-        <span
-          v-if="tab"
-          aria-hidden="true"
-          class="nav-tab absolute -z-10 left-3 right-0 top-0 rounded-l-lg bg-background transition-[translate,height] duration-300 ease-firm"
-          :style="{ translate: `0 ${tab.top}px`, height: `${tab.height}px` }"
-        />
-        <div v-for="group in groups" :key="group.name ?? 'inicio'" class="pt-2">
-          <p v-if="group.name" :id="`nav-${group.name}`" class="px-3 pb-1 pt-1 text-xs font-medium text-sidebar-muted/80">{{ group.name }}</p>
-          <ul :aria-labelledby="group.name ? `nav-${group.name}` : undefined">
-            <li v-for="item in group.items" :key="item.to">
-              <RouterLink
-                :to="item.to"
-                :aria-current="isActive(item.to) ? 'page' : undefined"
-                :class="[
-                  'flex min-h-[44px] items-center gap-3 px-3 text-sm transition-colors duration-200 focus-visible:outline-sidebar-foreground md:min-h-[36px]',
-                  isActive(item.to)
-                    ? 'rounded-l-lg font-semibold text-primary'
-                    : 'mr-3 rounded-lg text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground',
-                ]"
-                @click="menuOpen = false"
-              >
-                <NavIcon :paths="item.icon" />
-                {{ item.label }}
-                <span
-                  v-if="badges[item.to]"
-                  class="ml-auto mr-2 rounded-md bg-state-maintenance px-1.5 py-0.5 text-xs font-semibold text-foreground tabular-nums"
+      <div class="relative flex min-h-0 flex-1">
+        <!-- Sin barra de desplazamiento visible: cortaría la pestaña activa (se desplaza igual). -->
+        <nav
+          ref="navEl"
+          class="relative isolate flex-1 overflow-y-auto pb-3 pl-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label="Navegación principal"
+          @scroll.passive="updateScrollHint"
+        >
+          <!-- Pestaña del color del contenido que "sale" del menú, como la ceja de un expediente. -->
+          <span
+            v-if="tab"
+            aria-hidden="true"
+            class="nav-tab absolute -z-10 left-3 right-0 top-0 rounded-l-lg bg-background transition-[translate,height] duration-300 ease-firm"
+            :style="{ translate: `0 ${tab.top}px`, height: `${tab.height}px` }"
+          />
+          <div v-for="group in groups" :key="group.name ?? 'inicio'" class="pt-2">
+            <p v-if="group.name" :id="`nav-${group.name}`" class="px-3 pb-1 pt-1 text-xs font-medium text-sidebar-muted/80">{{ group.name }}</p>
+            <ul :aria-labelledby="group.name ? `nav-${group.name}` : undefined">
+              <li v-for="item in group.items" :key="item.to">
+                <RouterLink
+                  :to="item.to"
+                  :aria-current="isActive(item.to) ? 'page' : undefined"
+                  :class="[
+                    'flex min-h-[44px] items-center gap-3 px-3 text-sm transition-colors duration-200 focus-visible:outline-sidebar-foreground md:min-h-[36px]',
+                    isActive(item.to)
+                      ? 'rounded-l-lg font-semibold text-primary'
+                      : 'mr-3 rounded-lg text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground',
+                  ]"
+                  @click="menuOpen = false"
                 >
-                  {{ badges[item.to] }}<span class="sr-only"> {{ (typeof item.badgeLabel === 'function' ? item.badgeLabel() : item.badgeLabel) ?? 'pendientes' }}</span>
-                </span>
-              </RouterLink>
-            </li>
-          </ul>
+                  <NavIcon :paths="item.icon" />
+                  {{ item.label }}
+                  <span
+                    v-if="badges[item.to]"
+                    class="ml-auto mr-2 rounded-md bg-state-maintenance px-1.5 py-0.5 text-xs font-semibold text-on-maintenance tabular-nums"
+                  >
+                    {{ formatNumber(badges[item.to]) }}<span class="sr-only"> {{ (typeof item.badgeLabel === 'function' ? item.badgeLabel() : item.badgeLabel) ?? 'pendientes' }}</span>
+                  </span>
+                </RouterLink>
+              </li>
+            </ul>
+          </div>
+        </nav>
+        <!-- Aviso visual de que hay más entradas abajo; se oculta al llegar al final. -->
+        <div
+          v-if="moreBelow"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-sidebar via-sidebar/90 to-transparent pb-1 pt-8 text-sidebar-foreground"
+        >
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
         </div>
-      </nav>
+      </div>
 
       <div class="flex items-center gap-1 border-t border-sidebar-foreground/15 p-3">
         <RouterLink
@@ -201,15 +235,18 @@ async function handleLogout() {
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- Barra superior (escritorio): el selector de tema (quién eres va abajo en el menú); en móvil van en la barra fija y el menú. -->
       <div class="hidden items-center justify-end gap-3 px-10 pt-3 md:flex">
+        <NotificationBell />
         <ThemeToggle />
       </div>
       <!-- pb: el botón del asistente no tapa el final de la página. -->
-      <main class="min-w-0 flex-1 p-4 pb-24 pt-20 md:px-10 md:pb-24 md:pt-4">
+      <main id="contenido" tabindex="-1" class="min-w-0 flex-1 p-4 pb-24 pt-20 md:px-10 md:pb-24 md:pt-4">
         <div :key="route.path" class="page-enter mx-auto max-w-6xl">
           <slot />
         </div>
       </main>
     </div>
+
+    <NotificationAlerts />
 
     <!-- Asistente IA: solo si el rol lo permite; el componente se oculta solo si el modelo no responde. -->
     <AssistantWidget v-if="hasPermission('assistant.use')" />

@@ -41,7 +41,7 @@ public sealed class ReportsService
             {
                 a.CurrentLocation != null ? a.CurrentLocation.Code : "Sin ubicación",
                 a.CurrentLocation != null ? a.CurrentLocation.Name : null,
-                a.InventoryCode, a.AssetType.Name, a.AssetStatus.Name, a.SerialNumber, a.Hostname
+                a.InventoryCode, a.Model.AssetType.Name, a.AssetStatus.Name, a.SerialNumber, a.Hostname
             })
             .ToListAsync(ct);
         return Table("Equipos por ubicación", "equipos-por-ubicacion", new[] { "Equipos en servicio (sin dados de baja)" },
@@ -64,7 +64,7 @@ public sealed class ReportsService
         }
         if (q.AssetTypeId is long typeId)
         {
-            assets = assets.Where(a => a.AssetTypeId == typeId);
+            assets = assets.Where(a => a.Model.AssetTypeId == typeId);
             filters.Add($"Tipo: {await _context.AssetTypes.Where(t => t.AssetTypeId == typeId).Select(t => t.Name).FirstOrDefaultAsync(ct) ?? "?"}");
         }
 
@@ -73,9 +73,9 @@ public sealed class ReportsService
             .Take(Take)
             .Select(a => new object?[]
             {
-                a.InventoryCode, a.AssetType.Name, a.AssetStatus.Name,
-                a.Manufacturer != null ? a.Manufacturer.Name : null,
-                a.Model != null ? a.Model.ModelName : null,
+                a.InventoryCode, a.Model.AssetType.Name, a.AssetStatus.Name,
+                a.Model.Manufacturer != null ? a.Model.Manufacturer.Name : null,
+                a.Model.ModelName,
                 a.SerialNumber, a.Hostname,
                 a.CurrentLocation != null ? a.CurrentLocation.Name : null,
                 a.AssetAssignments.Where(x => x.ReturnedAt == null)

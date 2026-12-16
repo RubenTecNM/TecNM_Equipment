@@ -87,6 +87,17 @@ public class ExceptionHandlingMiddleware
                 "Recurso en uso",
                 ex.Message);
         }
+        catch (Common.Errors.ConflictException ex)
+        {
+            _logger.LogWarning("Conflicto en {Path}: {Reason}", context.Request.Path, ex.Message);
+            await WriteProblemDetailsAsync(context, HttpStatusCode.Conflict, "Conflicto", ex.Message);
+        }
+        catch (Common.Security.TooManyRequestsException ex)
+        {
+            _logger.LogWarning("Límite alcanzado en {Path}: {Reason}", context.Request.Path, ex.Message);
+            context.Response.Headers.RetryAfter = Common.Security.PerimeterSecurityExtensions.RetryAfterSeconds(ex.RetryAfter);
+            await WriteProblemDetailsAsync(context, HttpStatusCode.TooManyRequests, "Demasiadas solicitudes", ex.Message);
+        }
         catch (Common.Errors.BusinessRuleViolationException ex)
         {
             // Regla de negocio dependiente del estado actual de los datos

@@ -5,6 +5,7 @@ import { documentsApi, type AssetDocument } from '../../../shared/api/documents'
 import { useAuth } from '../../../shared/hooks/useAuth'
 import { downloadFile } from '../../../shared/utils/download'
 import { formatBytes, formatDate } from '../../../shared/utils/format'
+import UiButton from '../../../shared/components/UiButton.vue'
 import UiLoading from '../../../shared/components/UiLoading.vue'
 
 // Todos los archivos del equipo, de sus incidentes, mantenimientos, baja,
@@ -17,18 +18,17 @@ const items = ref<AssetDocument[] | null>(null)
 const error = ref('')
 let blobUrls: string[] = []
 
-watch(
-  () => props.assetId,
-  (id) =>
-    documentsApi
-      .forAsset(id)
-      .then((d) => {
-        error.value = ''
-        items.value = d
-      })
-      .catch((err) => (error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar los documentos.')),
-  { immediate: true },
-)
+function load() {
+  error.value = ''
+  documentsApi
+    .forAsset(props.assetId)
+    .then((d) => {
+      error.value = ''
+      items.value = d
+    })
+    .catch((err) => (error.value = err instanceof ApiError ? err.message : 'No se pudieron cargar los documentos.'))
+}
+watch(() => props.assetId, load, { immediate: true })
 
 onBeforeUnmount(() => blobUrls.forEach((url) => URL.revokeObjectURL(url)))
 
@@ -74,7 +74,10 @@ const buttonClass =
     <h2 id="documentos" class="mb-1 font-display text-base font-semibold text-foreground">Documentos</h2>
     <p class="mb-3 text-sm text-muted-foreground">Fotos, facturas y actas de este equipo. Se adjuntan desde cada incidente, mantenimiento, compra o ticket.</p>
 
-    <p v-if="error" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-if="error" role="alert" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
     <UiLoading v-if="items === null && !error">Cargando documentos…</UiLoading>
     <p v-else-if="items !== null && items.length === 0" class="text-sm text-muted-foreground">Este equipo aún no tiene archivos.</p>
 

@@ -43,7 +43,8 @@ function openLevel(locationId: number | null) {
   router.push({ query: locationId === null ? {} : { en: String(locationId) } })
 }
 
-onMounted(() => {
+function loadLocations() {
+  state.value = 'loading'
   locationsApi
     .list()
     .then((items) => {
@@ -53,7 +54,10 @@ onMounted(() => {
       state.value = 'ready'
     })
     .catch(() => (state.value = 'error'))
+}
 
+onMounted(() => {
+  loadLocations()
   fetchLocationTypes()
     .then((types) => (locationTypes.value = types))
     .catch(() => (locationTypes.value = []))
@@ -151,9 +155,10 @@ function toggle(locationId: number) {
 
     <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
 
-    <p v-if="state === 'error'" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
-      No se pudieron cargar las ubicaciones.
-    </p>
+    <div v-if="state === 'error'" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>No se pudieron cargar las ubicaciones.</span>
+      <UiButton @click="loadLocations">Reintentar</UiButton>
+    </div>
 
     <UiLoading v-if="state === 'loading'">Cargando ubicaciones…</UiLoading>
 

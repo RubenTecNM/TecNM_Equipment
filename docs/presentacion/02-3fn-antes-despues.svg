@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Dependencias transitivas eliminadas para llegar a 3FN y cifras medidas del esquema">
+  <defs>
+    <style>
+      .h      { fill:#0f172a; font-size:17px; font-weight:700; }
+      .h-sub  { fill:#64748b; font-size:13px; }
+      .box-a  { fill:#fef2f2; stroke:#fecaca; stroke-width:1.5; }
+      .box-b  { fill:#f0fdf4; stroke:#bbf7d0; stroke-width:1.5; }
+      .mono   { font-family:Consolas, "Courier New", monospace; font-size:14px; fill:#7f1d1d; }
+      .mono-b { font-family:Consolas, "Courier New", monospace; font-size:14px; fill:#14532d; }
+      .body   { font-size:13px; fill:#334155; }
+      .body-b { font-size:13px; fill:#14532d; }
+      .arrow  { stroke:#1d4ed8; stroke-width:2.5; fill:none; }
+      .chip   { fill:#eff6ff; stroke:#bfdbfe; stroke-width:1; }
+      .chip-t { fill:#1e3a8a; font-size:13px; font-weight:600; text-anchor:middle; }
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+      <path d="M0,0 L7,3.2 L0,6.4 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+
+  <text class="h" x="20" y="26">Antes de la migración</text>
+  <text class="h-sub" x="20" y="44">dato alcanzable por otro dato no clave</text>
+  <text class="h" x="670" y="26">Ahora (3FN)</text>
+  <text class="h-sub" x="670" y="44">el esquema impide la incoherencia</text>
+
+  <!-- Fila 1 -->
+  <rect class="box-a" x="20" y="60" width="500" height="100" rx="10"/>
+  <text class="mono" x="36" y="88">assets.asset_type_id</text>
+  <text class="mono" x="36" y="110">assets.manufacturer_id</text>
+  <text class="mono" x="36" y="132">assets.model_id</text>
+  <text class="body" x="36" y="152">tres rutas para el mismo dato</text>
+  <path class="arrow" d="M530 110 H650" marker-end="url(#arr)"/>
+  <rect class="box-b" x="670" y="60" width="510" height="100" rx="10"/>
+  <text class="mono-b" x="686" y="88">assets.model_id NOT NULL</text>
+  <text class="body-b" x="686" y="112">tipo y fabricante existen solo en models / manufacturers</text>
+  <text class="body-b" x="686" y="134">85,601 equipos con fabricante incoherente → 0 posibles</text>
+
+  <!-- Fila 2 -->
+  <rect class="box-a" x="20" y="174" width="500" height="100" rx="10"/>
+  <text class="mono" x="36" y="202">acquisitions.total_amount</text>
+  <text class="body" x="36" y="226">= subtotal + tax_amount (siempre)</text>
+  <text class="body" x="36" y="248">dos fuentes que pueden no cuadrar</text>
+  <path class="arrow" d="M530 224 H650" marker-end="url(#arr)"/>
+  <rect class="box-b" x="670" y="174" width="510" height="100" rx="10"/>
+  <text class="mono-b" x="686" y="202">sin columna de total</text>
+  <text class="body-b" x="686" y="226">el total se calcula al responder la API</text>
+  <text class="body-b" x="686" y="248">no hay valor que se pueda desincronizar</text>
+
+  <!-- Fila 3 -->
+  <rect class="box-a" x="20" y="288" width="500" height="100" rx="10"/>
+  <text class="mono" x="36" y="316">acquisitions.warranty_start / _end</text>
+  <text class="body" x="36" y="340">copia de las garantías reales de cada equipo</text>
+  <text class="body" x="36" y="362">una compra con 20 equipos, 20 garantías distintas</text>
+  <path class="arrow" d="M530 338 H650" marker-end="url(#arr)"/>
+  <rect class="box-b" x="670" y="288" width="510" height="100" rx="10"/>
+  <text class="mono-b" x="686" y="316">asset_warranties (una fila por equipo)</text>
+  <text class="body-b" x="686" y="340">única fuente de la garantía</text>
+  <text class="body-b" x="686" y="362">la migración copió las existentes antes de borrar</text>
+
+  <!-- Fila 4 -->
+  <rect class="box-a" x="20" y="402" width="500" height="100" rx="10"/>
+  <text class="mono" x="36" y="430">asset_disposals.act_document_path</text>
+  <text class="body" x="36" y="454">ruta de archivo suelta, fuera de documents</text>
+  <text class="body" x="36" y="476">sin dueño, sin tipo, sin tamaño</text>
+  <path class="arrow" d="M530 452 H650" marker-end="url(#arr)"/>
+  <rect class="box-b" x="670" y="402" width="510" height="100" rx="10"/>
+  <text class="mono-b" x="686" y="430">documents (owner_type = ASSET_DISPOSAL)</text>
+  <text class="body-b" x="686" y="454">el acta es una fila más, validada por trigger</text>
+  <text class="body-b" x="686" y="476">tabla documents: 6 dueños posibles</text>
+
+  <!-- Fila 5 -->
+  <rect class="box-a" x="20" y="516" width="500" height="100" rx="10"/>
+  <text class="mono" x="36" y="544">refresh_tokens.central_user_id</text>
+  <text class="body" x="36" y="568">dato del usuario copiado en cada token</text>
+  <text class="body" x="36" y="590">token → usuario → login central</text>
+  <path class="arrow" d="M530 566 H650" marker-end="url(#arr)"/>
+  <rect class="box-b" x="670" y="516" width="510" height="100" rx="10"/>
+  <text class="mono-b" x="686" y="544">user_external_logins (provider = logincontrol)</text>
+  <text class="body-b" x="686" y="568">el vínculo vive en un solo lugar</text>
+  <text class="body-b" x="686" y="590">el token conserva solo su propia sesión central</text>
+
+  <!-- Cifras medidas -->
+  <text class="h" x="20" y="660">Medido en la base de desarrollo</text>
+  <rect class="chip" x="20" y="674" width="150" height="46" rx="8"/>
+  <text class="chip-t" x="95" y="703">56 tablas</text>
+  <rect class="chip" x="182" y="674" width="150" height="46" rx="8"/>
+  <text class="chip-t" x="257" y="703">705 columnas</text>
+  <rect class="chip" x="344" y="674" width="150" height="46" rx="8"/>
+  <text class="chip-t" x="419" y="703">212 FK</text>
+  <rect class="chip" x="506" y="674" width="150" height="46" rx="8"/>
+  <text class="chip-t" x="581" y="703">431 CHECK</text>
+  <rect class="chip" x="668" y="674" width="180" height="46" rx="8"/>
+  <text class="chip-t" x="758" y="703">0 columnas de arreglo</text>
+  <rect class="chip" x="860" y="674" width="150" height="46" rx="8"/>
+  <text class="chip-t" x="935" y="703">2 PK compuestas</text>
+  <rect class="chip" x="1022" y="674" width="158" height="46" rx="8"/>
+  <text class="chip-t" x="1101" y="703">3 jsonb de auditoría</text>
+  <text class="body" x="20" y="742">Las copias que quedan no son dependencias transitivas: son estado actual, fotos de un evento o datos de integridad.</text>
+</svg>

@@ -134,6 +134,12 @@ public sealed class UsersDirectoryIntegrationTests : PostgresTestBase
         var admin = await env.LoginAsync(AdminId, $"admin@{Domain}");
         Assert.NotNull(admin);
         var search = $"/api/users/directory?q=laura@{Domain}";
+        var otherAdminId = await env.Db.ScalarAsync<long>("""
+            INSERT INTO inventario.app_users (username, email, first_name, last_name, role_id, status, auth_source)
+            SELECT 'otro_admin', 'otro_admin@test.local', 'Otro', 'Ficticio', role_id, 'activo', 'sso'
+            FROM inventario.roles WHERE code = 'ADMIN'
+            RETURNING user_id
+            """);
 
         // 1. Búsqueda: aún sin cuenta local.
         var found = await env.SendAsync(HttpMethod.Get, search, admin!);
@@ -162,6 +168,11 @@ public sealed class UsersDirectoryIntegrationTests : PostgresTestBase
         Assert.Equal(1, await env.Count("SELECT count(*) FROM inventario.audit_log WHERE table_name = 'user_external_logins' AND action = 'INSERT' "
             + $"AND new_data->>'Subject' = '{LauraId}'"));
         Assert.Equal(0, await env.Count("SELECT count(*) FROM inventario.audit_log WHERE new_data::text ILIKE '%password%' OR new_data::text ILIKE '%token%'"));
+
+        // Aviso a los demás ADMIN, nunca a quien importó.
+        Assert.Equal(otherAdminId, await env.Db.ScalarAsync<long>(
+            "SELECT user_id FROM inventario.notifications WHERE type = 'user.imported'"));
+        Assert.Equal(1, await env.Count("SELECT count(*) FROM inventario.notifications"));
 
         // 3. Repetir: idempotente, sin filas nuevas.
         var again = await env.SendAsync(HttpMethod.Post, $"/api/users/directory/{LauraId}/import", admin!);

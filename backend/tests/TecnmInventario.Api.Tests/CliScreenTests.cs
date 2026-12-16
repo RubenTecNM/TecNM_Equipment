@@ -13,7 +13,8 @@ public class CliScreenTests
     private static StatusInfo Status(bool docker = true, bool healthy = true, string? backup = null) => new(
         Installed: true, DockerAvailable: docker, Healthy: healthy, WebUrl: "https://servidor.largo.ejemplo.edu.mx:6010", HealthUrl: "", Containers: [],
         CertificateDaysLeft: 800, LastBackup: backup, AiEnabled: true, AiHealthy: true, BackupScheduled: true,
-        Services: [new("Pantallas", "https://servidor.largo.ejemplo.edu.mx:6010", healthy), new("Base de datos", "red interna de Docker", healthy)]);
+        Services: [new("Pantallas", "https://servidor.largo.ejemplo.edu.mx:6010", healthy), new("Base de datos", "red interna de Docker", healthy)],
+        PlanBackup: new(true, false, "todos los días 03:00 · próximo: mañana 03:00"), ContinuousBackup: new(true, false, "cada 10 min · último: hoy 18:40"));
 
     private static MenuModel Dashboard(StatusInfo? status) => new("Navegación", Menu.Main,
         (width, brief, now) => StatusDashboard.Lines(status, width, brief, now), () => "Estado", App);
@@ -149,11 +150,24 @@ public class CliScreenTests
     }
 
     [Fact]
+    public void Un_servicio_encendido_al_que_le_falta_algo_avisa_y_no_sale_en_verde()
+    {
+        var status = Status() with { Services = [new("Asistente IA", "http://127.0.0.1:20128", true, "encendido sin clave de proveedor: opción I")] };
+
+        var row = StatusDashboard.Rows(status).Single(r => r.Label == "Asistente IA");
+
+        Assert.Equal(Health.Warning, row.Health);
+        Assert.Contains("sin clave", row.Value);
+        Assert.Contains("sin clave", string.Join('\n', Text(StatusDashboard.Lines(status, 100, brief: true, Still))));
+    }
+
+    [Fact]
     public void Resumido_conserva_el_servicio_y_los_avisos()
     {
         var brief = string.Join('\n', Text(StatusDashboard.Lines(Status(), 100, brief: true, Still)));
         Assert.Contains("en línea", brief);
         Assert.Contains("ninguno", brief);
+        Assert.DoesNotContain("Respaldo del plan", brief); // sano: no ocupa espacio en ventanas chicas
         Assert.DoesNotContain("Base de datos", brief);
     }
 

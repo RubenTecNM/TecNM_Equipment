@@ -72,6 +72,22 @@ ABIERTO ──asignar──► EN_ATENCION ⇄ ESPERANDO_USUARIO
   `audit_log` en una transacción explícita.
 - Un ticket no se elimina: se cancela.
 
+## Duplicados y exceso (`TicketGuard`)
+
+Aplica a `POST /api/tickets` (pantalla y tarjeta de Tecsito) y al borrador de `proponer_ticket`:
+
+- **Duplicado → 409** "Ya tienes abierto el ticket TK-000007 «…»": el mismo solicitante tiene un ticket abierto
+  (`ABIERTO`/`EN_ATENCION`/`ESPERANDO_USUARIO`) sobre el mismo equipo; sin equipo, de la misma categoría y con el
+  mismo título (sin distinguir mayúsculas ni espacios de los extremos). Un ticket resuelto, cerrado o cancelado no
+  bloquea. `proponer_ticket` devuelve `ticket_existente` en vez de borrador y el panel enlaza ese ticket.
+- **Exceso por usuario → 429** (`Retry-After`): quien no tiene `tickets.manage` levanta como máximo
+  `Tickets:MaxPerUserPerDay` (10; 0 = sin límite) tickets en 24 horas.
+- **Exceso por persona en una hora → 429**: política `tickets-create`, `Security:RateLimiting:TicketCreatePermitLimit`
+  (20) por `TicketCreateWindowSeconds` (3600). Frena un script, también de quien tiene `tickets.manage`. No es por IP:
+  con NAT o Docker Desktop toda la escuela llega con la misma y se bloqueaba a todos.
+- Las comprobaciones van después del lock del activo y se serializan por solicitante (`pg_advisory_xact_lock`)
+  para que dos clics simultáneos no pasen juntos.
+
 ## Cierre automático
 
 - `TicketAutoCloseService` (BackgroundService, cada hora) cierra los

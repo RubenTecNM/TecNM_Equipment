@@ -65,6 +65,13 @@ public class AuthController : ControllerBase
         return Redirect(result.RedirectUrl);
     }
 
+    /// <summary>Contraseña del administrador local: solo sin LoginControl configurado o mientras no responde.</summary>
+    [HttpPost("local-login")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
+    public async Task<ActionResult<AuthUserResponse>> LocalLogin(LocalPasswordLoginCommand command, CancellationToken cancellationToken)
+        => Ok(await _service.LocalPasswordLoginAsync(command, cancellationToken));
+
     // Ruta fija que LoginControl resuelve sobre la URL del sitio: ?ticket= (paso 1) o ?code=&state= (paso 2).
     // El "/" inicial la saca del prefijo api/auth: nginx y el proxy de Vite la mandan a la API en el origen de la SPA.
     [HttpGet("/auth/remote-login")]

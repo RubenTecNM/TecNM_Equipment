@@ -50,7 +50,10 @@ const ACTION_LABEL: Record<string, string> = { INSERT: 'alta', UPDATE: 'cambio',
       <h2 id="linea-tiempo" class="font-display text-base font-semibold text-foreground">Línea de tiempo</h2>
       <UiButton :disabled="loading" @click="load">{{ loading ? 'Cargando…' : events ? 'Actualizar' : 'Ver línea de tiempo' }}</UiButton>
     </div>
-    <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <UiButton :disabled="loading" @click="load">Reintentar</UiButton>
+    </div>
     <p v-else-if="events && events.length === 0" class="text-sm text-muted-foreground">Sin eventos registrados.</p>
     <ol v-else-if="events" class="relative space-y-3 border-l-2 border-border pl-4">
       <li v-for="e in events" :key="e.auditLogId" class="relative">

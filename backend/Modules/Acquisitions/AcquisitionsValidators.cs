@@ -26,12 +26,6 @@ public class CreateAcquisitionValidator : AbstractValidator<CreateAcquisitionCom
 
         RuleFor(x => x.Subtotal).GreaterThanOrEqualTo(0).When(x => x.Subtotal.HasValue);
         RuleFor(x => x.TaxAmount).GreaterThanOrEqualTo(0).When(x => x.TaxAmount.HasValue);
-        RuleFor(x => x.TotalAmount).GreaterThanOrEqualTo(0).When(x => x.TotalAmount.HasValue);
-
-        RuleFor(x => x)
-            .Must(x => x.WarrantyEnd is null || x.WarrantyStart is null || x.WarrantyEnd >= x.WarrantyStart)
-            .WithMessage("La fecha de fin de garantía no puede ser anterior a la de inicio.")
-            .WithName("WarrantyEnd");
 
         RuleFor(x => x.SupplierId)
             .MustAsync(SupplierExists).WithMessage("El proveedor especificado no existe.")

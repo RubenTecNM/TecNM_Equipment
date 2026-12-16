@@ -41,7 +41,7 @@ public class AuditB1Tests
         {
             AssetId = 10,
             InventoryCode = "TEC-AUDIT-0010",
-            AssetTypeId = 1,
+            ModelId = TestModels.Generic(context),
             AssetStatusId = 1,
             CurrentLocationId = 7,
             Hostname = "host-original",
@@ -127,6 +127,7 @@ public class AuditB1Tests
             CreatedAt = now, UpdatedAt = now, Version = 1
         });
         await context.SaveChangesAsync();
+        TestModels.Generic(context, 5); // el "Genérico" ya existe: solo se audita el equipo
 
         var audit = new RecordingAuditLogService();
         var handler = new AssetsService(context, new FakeCurrentUser(), audit, null!, TestRunners.NoValidators, TestRunners.Inline);

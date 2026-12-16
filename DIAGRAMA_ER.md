@@ -71,7 +71,7 @@ erDiagram
 ## Notas de diseño
 
 - **`asset`** es la entidad central: código de inventario estable (`inventory_code`, ej. `TEC-PC-0001`), histórico de ubicaciones en `asset_movements` y ubicación desnormalizada en `current_location_id` para consulta rápida.
-- **Soft-delete con auditoría:** tablas transaccionales tienen `is_deleted`, `deleted_at`, `deleted_by` (+ `created_*`, `updated_*`, `version` para concurrencia). `audit_log` es inmutable.
+- **Auditoría completa:** toda tabla tiene `created_at`, `created_by`, `updated_at`, `updated_by`, `is_active`, `is_deleted`, `deleted_at`, `deleted_by` y `version` (concurrencia), con triggers que los mantienen (`ensure_audit_columns()` en database.sql). `audit_log` es inmutable y no los lleva.
 - **`asset_disposal`** es 1:1 opcional con `asset` (un activo se da de baja una sola vez, mediante workflow formal).
 - **Árbol de ubicaciones:** `location.parent_location_id` autorreferenciado (Edificio → Área → Rack).
 - **Catálogos:** `asset_type`, `asset_status`, `manufacturer`, `model`, `location_type`, `maintenance_type`, `incident_type`, `incident_priority`, `incident_status`, `disposal_reason`, `movement_reason`, `assignment_type`, `component_type`, `relation_type`, `service`, `software_type`, `license_type`, `supplier` son tablas paramétricas sembradas desde `scripts/seed-database.sql`.

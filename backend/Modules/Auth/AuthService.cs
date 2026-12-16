@@ -34,6 +34,7 @@ public sealed partial class AuthService
     private readonly HashSet<string> _adminEmails;
     private readonly IValidationRunner _validation;
     private readonly ITransactionRunner _transactions;
+    private readonly LocalAdminAccess _localAdmin;
 
     public AuthService(
         TecnmInventarioDbContext context,
@@ -48,7 +49,8 @@ public sealed partial class AuthService
         IHostEnvironment environment,
         IAuthCookieWriter cookies,
         IValidationRunner validation,
-        ITransactionRunner transactions)
+        ITransactionRunner transactions,
+        LocalAdminAccess localAdmin)
     {
         _context = context;
         _httpContextAccessor = httpContextAccessor;
@@ -65,6 +67,7 @@ public sealed partial class AuthService
         _adminEmails = options.Value.AdminEmails.ToHashSet(); // AuthOptions ya los deja con trim y en minúsculas
         _validation = validation;
         _transactions = transactions;
+        _localAdmin = localAdmin;
     }
 
     public const string Provider = "logincontrol";
@@ -375,6 +378,62 @@ public sealed partial class AuthService
         }, cancellationToken);
     }
 
+    // Intentos fallidos en la ventana: por IP, y en total por si se reparten entre varias. Un bloqueo no se audita otra
+    // vez, así que un atacante no puede llenar audit_log.
+    private static readonly TimeSpan LockWindow = TimeSpan.FromMinutes(15);
+    private const int MaxFailuresPerIp = 5;
+    private const int MaxFailures = 20;
+    private const string LocalLoginFailed = """{"LocalLogin":"failed"}""";
+
+    /// <summary>Entrada de admin:local con contraseña; LoginControl configurado y en línea la rechaza siempre.</summary>
+    public async Task<AuthUserResponse> LocalPasswordLoginAsync(
+        LocalPasswordLoginCommand command, CancellationToken cancellationToken)
+    {
+        await _validation.ValidateAsync(command, cancellationToken);
+        if (!await _localAdmin.IsAllowedAsync(cancellationToken))
+            throw new BusinessRuleViolationException("LoginControl está disponible: entra con tu cuenta institucional.");
+
+        // El intento fallido se confirma en la base; el error se lanza después, fuera de la transacción.
+        var (profile, error) = await _transactions.RunAsync<(AuthUserResponse?, string)>(async () =>
+        {
+            const string wrong = "Contraseña incorrecta.";
+            var id = await _context.AppUsers.Where(u => u.Username == LocalAdminUsername).Select(u => u.UserId)
+                .FirstOrDefaultAsync(cancellationToken);
+            // Un intento a la vez: peticiones simultáneas no pueden pasar del límite.
+            await _context.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM inventario.app_users WHERE user_id = {id} FOR NO KEY UPDATE", cancellationToken);
+            var user = await _context.AppUsers.Include(u => u.Role).FirstOrDefaultAsync(
+                u => u.UserId == id && !u.IsDeleted && u.Status == "activo", cancellationToken);
+            if (user?.PasswordHash is null) return (null, wrong);
+
+            var since = DateTime.UtcNow - LockWindow;
+            var ip = _currentUser.IpAddress;
+            var failures = _context.AuditLogs.Where(a => a.TableName == "app_users" && a.RecordId == id && a.PerformedAt > since
+                && EF.Functions.JsonContains(a.NewData!, LocalLoginFailed));
+            if (await failures.CountAsync(a => a.ClientIp == ip, cancellationToken) >= MaxFailuresPerIp
+                || await failures.CountAsync(cancellationToken) >= MaxFailures)
+                return (null, "Demasiados intentos fallidos. Espera 15 minutos y vuelve a intentarlo.");
+
+            if (!LocalAdminAccess.VerifyPassword(command.Password!, user.PasswordHash))
+            {
+                await _auditLog.LogAsync("app_users", id, "UPDATE", null, new { LocalLogin = "failed" }, cancellationToken);
+                _logger.LogWarning("Contraseña incorrecta del administrador local");
+                return (null, wrong);
+            }
+
+            await _auditLog.LogAsync("app_users", id, "UPDATE", null, new { LocalLogin = "ok" }, cancellationToken);
+            _logger.LogWarning("Entrada del administrador local con contraseña");
+            var session = await _sessions.IssueAsync(user, familyId: null, cancellationToken);
+            _hooks.OnCommit(() =>
+            {
+                _sessions.WriteCookies(session);
+                return Task.CompletedTask;
+            });
+            return (session.Profile, "");
+        }, cancellationToken);
+        return profile ?? throw new BusinessRuleViolationException(error);
+    }
+
     public async Task<AuthUserResponse> GetMeAsync(
         GetMeQuery query, CancellationToken cancellationToken)
     {
@@ -409,7 +468,11 @@ public sealed partial class AuthService
             }.Where(d => d.Email.Length > 0).ToList()
             : null;
 
-        return new GetProvidersResponse(central.IsConfigured ? central.BaseUrl : null, dev);
+        var localAdmin = await _context.AppUsers.AnyAsync(
+                u => u.Username == LocalAdminUsername && !u.IsDeleted && u.Status == "activo" && u.PasswordHash != null, cancellationToken)
+            && await _localAdmin.IsAllowedAsync(cancellationToken);
+
+        return new GetProvidersResponse(central.IsConfigured ? central.BaseUrl : null, dev, localAdmin);
     
     }
 
@@ -492,7 +555,7 @@ public sealed partial class AuthService
 
         var user = current.User;
         if (user.IsDeleted || user.Status != "activo"
-            || (user.Username == LocalAdminUsername && _options.LoginControl.IsConfigured))
+            || (user.Username == LocalAdminUsername && !await _localAdmin.IsAllowedAsync(cancellationToken)))
         {
             current.RevokedAt = now;
             await _context.SaveChangesAsync(cancellationToken);
@@ -515,11 +578,29 @@ public sealed partial class AuthService
             throw new UnauthorizedAccessException("Tus permisos cambiaron. Inicia sesión de nuevo.");
         }
 
-        var issued = await _sessions.IssueAsync(user, current.FamilyId,
-            current.CentralSessionId is { } sid
-                ? new CentralSession(current.CentralUserId!.Value, sid, new DateTimeOffset(DateTime.SpecifyKind(current.CentralSessionExpiresAt!.Value, DateTimeKind.Utc)))
-                : null,
-            cancellationToken);
+        CentralSession? central = null;
+        if (current.CentralSessionId is { } sid)
+        {
+            // 3FN: el id del usuario en LoginControl vive en su login ligado (UNIQUE user_id + provider).
+            var subject = await _context.UserExternalLogins
+                .Where(l => l.UserId == user.UserId && l.Provider == Provider)
+                .Select(l => l.Subject).FirstOrDefaultAsync(cancellationToken);
+            if (!Guid.TryParse(subject, out var centralUserId))
+            {
+                _logger.LogInformation("Usuario {UserId} sin login de LoginControl ligado; se cierra su sesión", user.UserId);
+                await _context.RefreshTokens
+                    .Where(t => t.FamilyId == current.FamilyId && t.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                _cookies.Clear();
+                throw new UnauthorizedAccessException("Inicia sesión de nuevo.");
+            }
+
+            central = new CentralSession(centralUserId, sid,
+                new DateTimeOffset(DateTime.SpecifyKind(current.CentralSessionExpiresAt!.Value, DateTimeKind.Utc)));
+        }
+
+        var issued = await _sessions.IssueAsync(user, current.FamilyId, central, cancellationToken);
 
         current.RevokedAt = now;
         current.ReplacedById = issued.RefreshToken.RefreshTokenId;

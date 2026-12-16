@@ -65,7 +65,7 @@ public class FieldLengthValidatorTests
         });
         context.Assets.Add(new Asset
         {
-            AssetId = 1, InventoryCode = "TEC-1", AssetTypeId = 1, AssetStatusId = 1,
+            AssetId = 1, InventoryCode = "TEC-1", ModelId = TestModels.Generic(context), AssetStatusId = 1,
             CreatedAt = now, UpdatedAt = now, Version = 1
         });
         context.SaveChanges();
@@ -104,10 +104,7 @@ public class FieldLengthValidatorTests
             AcquiredAt: null,
             Subtotal: null,
             TaxAmount: null,
-            TotalAmount: null,
             CurrencyCode: "MXN",
-            WarrantyStart: null,
-            WarrantyEnd: null,
             Notes: null,
             Assets: [new AcquisitionAssetInput(1, null)]));
 

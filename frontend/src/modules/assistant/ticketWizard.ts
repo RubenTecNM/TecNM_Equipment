@@ -1,4 +1,4 @@
-import type { TicketDraft, EquipmentData } from './types.ts'
+import type { TicketDraft, EquipmentData, MyAsset } from './types.ts'
 
 // Lógica pura del ticket guiado de Tecsito (sin red ni Vue): pasos, borrador y lo que se envía a POST /api/tickets.
 // Nada de aquí escribe: el único punto que crea el ticket es el botón "Crear ticket" de TicketDraftCard.
@@ -95,4 +95,18 @@ export function toCreatePayload(draft: TicketDraft) {
     assetId: draft.activo_id ?? undefined,
     locationId: draft.ubicacion_id ?? undefined,
   }
+}
+
+/**
+ * Borrador del chat libre (proponer_ticket) sin equipo: la tarjeta pregunta cuál de "Mis equipos" falla.
+ * null = "Otro / no es de un equipo" (el borrador queda igual). Con equipo, liga el activo y agrega sus datos.
+ */
+export function withEquipment(draft: TicketDraft, asset: MyAsset | null): TicketDraft {
+  if (!asset) return { ...draft, activo_id: null, equipo: null, equipo_datos: null }
+  const e: EquipmentData = {
+    inventario: asset.inventoryCode, tipo: asset.assetTypeName, marca: asset.manufacturerName,
+    modelo: asset.modelName, serie: asset.serialNumber, ubicacion: asset.locationName,
+  }
+  const descripcion = [draft.descripcion?.trim(), equipmentBlock(e, true)].filter(Boolean).join('\n\n')
+  return { ...draft, activo_id: asset.assetId, equipo: asset.inventoryCode, equipo_datos: e, descripcion }
 }

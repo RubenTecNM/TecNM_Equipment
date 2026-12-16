@@ -82,8 +82,8 @@ public sealed class Fase4c3CatalogosExentosTests : PostgresTestBase
             """);
 
         var assetId = await db.ScalarAsync<long>($"""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id)
-            VALUES ('SD4C3-A2-AST', {typeId}, {statusId})
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id)
+            VALUES ('SD4C3-A2-AST', inventario.generic_model_id({typeId}), {statusId})
             RETURNING asset_id
             """);
 
@@ -162,8 +162,8 @@ public sealed class Fase4c3CatalogosExentosTests : PostgresTestBase
         await using var db = await CreateDatabaseAsync();
 
         var assetId = await db.ScalarAsync<long>($"""
-            INSERT INTO inventario.assets (inventory_code, asset_type_id, asset_status_id)
-            SELECT 'SD4C3-A5-A1', at.asset_type_id, s.asset_status_id
+            INSERT INTO inventario.assets (inventory_code, model_id, asset_status_id)
+            SELECT 'SD4C3-A5-A1', inventario.generic_model_id(at.asset_type_id), s.asset_status_id
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = '{AssetStatusCodes.ConFalla}'

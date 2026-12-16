@@ -50,7 +50,7 @@ public sealed class PostgresErrorMatrixTests : PostgresTestBase
         context.Assets.Add(new Asset
         {
             InventoryCode = "TEC-INT-FK",
-            AssetTypeId = 999_999, // no existe en asset_types
+            ModelId = 999_999, // no existe en models
             AssetStatusId = 1,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -73,8 +73,7 @@ public sealed class PostgresErrorMatrixTests : PostgresTestBase
         context.Acquisitions.Add(new Acquisition
         {
             CurrencyCode = "MXN",
-            WarrantyStart = new DateOnly(2026, 5, 10),
-            WarrantyEnd = new DateOnly(2026, 5, 1), // CHECK warranty_end >= warranty_start
+            Subtotal = -1, // CHECK subtotal >= 0
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             Version = 1

@@ -26,6 +26,8 @@ Gestión de evidencias y archivos asociados a registros del sistema (fotografía
 - [x] Vinculación polimórfica (INCIDENT, MAINTENANCE, ASSET_DISPOSAL, ACQUISITION, TICKET)
 - [x] Vista consolidada en la ficha del activo (sin página global: un archivo sin su registro no da contexto)
 - [x] Adjuntos en mantenimientos (ficha del activo) y compras (detalle en `/procurement`); eliminar desde `DocumentList`
+- [x] Subida sin respuesta (red caída, API reiniciándose): `DocumentList` conserva el archivo, comprueba si quedó guardado y,
+  si no, ofrece reintentar; no lo sube dos veces. No cubre el vale de resguardo firmado ni la carga masiva.
 
 ## Implementación
 

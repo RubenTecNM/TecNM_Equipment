@@ -13,8 +13,15 @@ Consultar el inventario de equipos, ver la ficha de cada activo con sus movimien
 
 ## Flujos
 - Listar: tabla paginada (código, tipo, estado, ubicación, serie, hostname) con búsqueda por código/serie/hostname y filtros de estado (botones; `?status=CODIGO`), tipo, ubicación (incluye sub-ubicaciones) y "incluir dados de baja".
+  - En pantallas menores a `lg`, tipo y ubicación (o solo ubicación desde `md`) se muestran bajo el código.
+  - En móvil, Tipo y Ubicación se pliegan tras "Más filtros" (avisa si hay filtros extra activos); el buscador siempre queda visible.
+  - La casilla "Elegir todos" muestra estado parcial cuando la página está elegida a medias.
+  - Paginación con rango ("Mostrando X–Y de N"). Sin filtros y con `assets.create`, el estado vacío ofrece "Cargar activos" (`/bulk-import`).
 - Imprimir etiquetas: elegir equipos con casillas (se conservan entre páginas, máximo 90) y descargar el PDF de etiquetas con QR.
-- Ficha: datos generales, movimientos (paginados + registrar), asignaciones (registrar + devolver), documentos, mantenimiento, garantía, componentes, software, línea de tiempo y baja formal con "Descargar acta (PDF)".
+- Ficha: resumen inicial (estado, ubicación actual, asignación vigente y responsable), índice de secciones con anclas (solo las visibles por permiso), dos columnas desde `xl` (izquierda: datos, movimientos, asignaciones; derecha: mantenimiento, componentes, SO, software, garantías, documentos, línea de tiempo y baja).
+  - Datos generales, movimientos (paginados + registrar con `assets.move`), asignaciones (registrar + devolver con `assignments.manage`), documentos, mantenimiento, garantía, componentes, software, línea de tiempo y baja formal con "Descargar acta (PDF)".
+  - La baja va al final de la ficha. Las tarjetas con formularios llevan franja superior en `accent`; las de solo lectura no.
+  - Si falla la carga de una sección se muestra el error con "Reintentar" (no se confunde con una lista vacía).
 - Mis equipos: tarjetas con estado, ubicación, desde cuándo y tickets del equipo; "Reportar problema" abre `/tickets?nuevo=1&assetId=N`.
 - Componentes: agregar, reemplazar, retirar y eliminar capturas erróneas, con historial plegable.
 - Software: registrar instalación (otra versión reemplaza la vigente) y desinstalar; si el equipo sigue ocupando licencia se avisa con enlace a `/software`.
@@ -24,6 +31,8 @@ Consultar el inventario de equipos, ver la ficha de cada activo con sus movimien
 - El movimiento exige un destino distinto a la ubicación actual.
 - El selector de usuario tiene búsqueda (primeros 50).
 - Un 409 en movimiento, asignación o devolución recarga la ficha y avisa.
+- Los errores de carga de movimientos, asignaciones y secciones muestran "Reintentar"; la ficha de un activo dado de baja tampoco queda cargando si falla la baja.
+- En la lista de asignaciones se muestra el nombre completo del usuario cuando está en el selector; si no, su usuario.
 - Una sola asignación activa por activo (el servidor bloquea duplicados y se muestra su mensaje).
 - En activos dados de baja se ocultan las acciones de componentes y software.
 - Documentos de la ficha son de solo lectura (ver y descargar).

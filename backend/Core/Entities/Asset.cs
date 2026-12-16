@@ -15,13 +15,10 @@ public partial class Asset
     /// </summary>
     public string InventoryCode { get; set; } = null!;
 
-    public long AssetTypeId { get; set; }
-
     public long AssetStatusId { get; set; }
 
-    public long? ManufacturerId { get; set; }
-
-    public long? ModelId { get; set; }
+    /// <summary>Tipo y fabricante salen del modelo (3FN; "Genérico" si no se conoce).</summary>
+    public long ModelId { get; set; }
 
     /// <summary>
     /// Ubicación actual para consulta rápida; los cambios históricos están en asset_movements.
@@ -74,8 +71,6 @@ public partial class Asset
 
     public virtual AssetStatus AssetStatus { get; set; } = null!;
 
-    public virtual AssetType AssetType { get; set; } = null!;
-
     public virtual ICollection<AssetWarranty> AssetWarranties { get; set; } = new List<AssetWarranty>();
 
     public virtual AppUser? CreatedByNavigation { get; set; }
@@ -90,9 +85,7 @@ public partial class Asset
 
     public virtual ICollection<MaintenanceRecord> MaintenanceRecords { get; set; } = new List<MaintenanceRecord>();
 
-    public virtual Manufacturer? Manufacturer { get; set; }
-
-    public virtual Model? Model { get; set; }
+    public virtual Model Model { get; set; } = null!;
 
     public virtual ICollection<NetworkInterface> NetworkInterfaces { get; set; } = new List<NetworkInterface>();
 

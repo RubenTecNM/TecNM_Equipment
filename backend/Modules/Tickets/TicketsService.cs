@@ -5,6 +5,7 @@ using TecnmInventario.Api.Common.Authorization;
 using TecnmInventario.Api.Common.Behaviors;
 using TecnmInventario.Api.Common.Domain;
 using TecnmInventario.Api.Common.Errors;
+using TecnmInventario.Api.Common.Notifications;
 using TecnmInventario.Api.Common.Pagination;
 using TecnmInventario.Api.Common.Persistence;
 using TecnmInventario.Api.Common.Security;
@@ -25,6 +26,7 @@ public sealed class TicketsService
     private readonly TicketOptions _options;
     private readonly IValidationRunner _validation;
     private readonly ITransactionRunner _transactions;
+    private readonly INotifier? _notifier;
 
     public TicketsService(
         TecnmInventarioDbContext context,
@@ -34,7 +36,8 @@ public sealed class TicketsService
         IRolePermissionService permissions,
         IOptions<TicketOptions> options,
         IValidationRunner validation,
-        ITransactionRunner transactions)
+        ITransactionRunner transactions,
+        INotifier? notifier = null)
     {
         _context = context;
         _currentUser = currentUser;
@@ -44,9 +47,13 @@ public sealed class TicketsService
         _options = options.Value;
         _validation = validation;
         _transactions = transactions;
+        _notifier = notifier;
     }
 
     private const int MaxEvents = 100;
+
+    private static string Preview(string text, int max = 120)
+        => Notifier.Fit(text, max);
 
     
     public async Task<AddTicketCommentResponse> AddTicketCommentAsync(
@@ -113,6 +120,15 @@ public sealed class TicketsService
             if (_mail is not null && !comment.IsInternal)
                 await _mail.ToRequesterAsync(ticket, userId, "Nuevo comentario en tu ticket", comment.Body, cancellationToken);
 
+            if (_notifier is not null)
+            await _notifier.AddAsync(
+                NotificationTypes.TicketCommented,
+                new NotificationContext(userId, TicketId: ticket.TicketId, InternalComment: comment.IsInternal),
+                "Nuevo comentario en el ticket",
+                Preview($"{ticket.Title}: {comment.Body.Trim()}"),
+                $"/tickets/{ticket.TicketId}",
+                cancellationToken);
+
             return new AddTicketCommentResponse(
                 comment.TicketCommentId, ticket.TicketId, comment.IsInternal, comment.CreatedAt,
                 ticket.Status, ticket.Version);
@@ -168,6 +184,15 @@ public sealed class TicketsService
                 action: "UPDATE",
                 oldData: previous,
                 newData: new { ticket.AssignedTo, AssignedToUsername = technician.Username, ticket.Status },
+                cancellationToken);
+
+            if (_notifier is not null)
+            await _notifier.AddAsync(
+                NotificationTypes.TicketAssigned,
+                new NotificationContext(userId, TicketId: ticket.TicketId),
+                "Ticket asignado",
+                $"{Preview(ticket.Title)} — {technician.Username}",
+                $"/tickets/{ticket.TicketId}",
                 cancellationToken);
 
             return new AssignTicketResponse(
@@ -230,6 +255,15 @@ public sealed class TicketsService
                     throw new BusinessRuleViolationException("La ubicación especificada no existe.");
             }
 
+            // Duplicados y exceso (TicketGuard): después del lock del activo (regla 19), serializado por solicitante.
+            await TicketGuard.LockRequesterAsync(_context, userId, cancellationToken);
+            if (await TicketGuard.FindDuplicateAsync(_context, userId, command.CategoryId, command.AssetId, command.Title, cancellationToken) is { } duplicate)
+                throw new ConflictException(TicketGuard.DuplicateMessage(duplicate));
+            if (_options.MaxPerUserPerDay > 0
+                && await TicketGuard.CreatedLastDayAsync(_context, userId, DateTime.UtcNow, cancellationToken) >= _options.MaxPerUserPerDay
+                && !await TicketAccess.IsManagerAsync(_permissions, _currentUser, cancellationToken))
+                throw new TooManyRequestsException(TimeSpan.FromHours(1), TicketGuard.LimitMessage);
+
             // TransactionRunner confirma ticket + audit_log juntos. El ticket no toca el estado del activo.
 
             var ticket = new Ticket
@@ -244,6 +278,8 @@ public sealed class TicketsService
                 Description = string.IsNullOrWhiteSpace(command.Description) ? null : command.Description.Trim(),
                 CreatedBy = userId,
                 UpdatedBy = userId,
+                // Explícito (no solo el default de la BD): TicketGuard cuenta por fecha de alta.
+                CreatedAt = DateTime.UtcNow,
                 Version = 1
             };
 
@@ -271,6 +307,15 @@ public sealed class TicketsService
 
             if (_mail is not null)
                 await _mail.NewTicketAsync(ticket, _currentUser.Username ?? "Alguien", cancellationToken);
+
+            if (_notifier is not null)
+            await _notifier.AddAsync(
+                NotificationTypes.TicketCreated,
+                new NotificationContext(userId, TicketId: ticket.TicketId),
+                "Nuevo ticket sin asignar",
+                Preview(ticket.Title),
+                $"/tickets/{ticket.TicketId}",
+                cancellationToken);
 
             return new CreateTicketResponse(
                 ticket.TicketId, ticket.Status, priority.Code, ticket.CreatedAt, ticket.Version);
@@ -671,6 +716,15 @@ public sealed class TicketsService
                 await _mail.ToRequesterAsync(ticket, userId, "Tu ticket quedó resuelto",
                     $"Solución: {ticket.Resolution}\n\nEntra a confirmar si quedó bien o a reabrirlo; si no respondes en {_options.AutoCloseDays} días se cierra solo.",
                     cancellationToken);
+
+            if (_notifier is not null)
+            await _notifier.AddAsync(
+                NotificationTypes.TicketResolved,
+                new NotificationContext(userId, TicketId: ticket.TicketId),
+                "Tu ticket quedó resuelto",
+                Preview(ticket.Title),
+                $"/tickets/{ticket.TicketId}",
+                cancellationToken);
 
             return new ResolveTicketResponse(
                 ticket.TicketId, ticket.Status, now, now.AddDays(_options.AutoCloseDays), ticket.Version);

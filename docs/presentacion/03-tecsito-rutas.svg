@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 570" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Los tres caminos de Tecsito: datos, manual y ayuda">
+  <defs>
+    <style>
+      .card   { fill:#ffffff; stroke:#e2e8f0; stroke-width:1.5; }
+      .hd     { font-size:16px; font-weight:700; fill:#ffffff; }
+      .hd-sub { font-size:12px; fill:#ffffff; opacity:.85; }
+      .q      { font-size:14px; fill:#0f172a; font-style:italic; }
+      .lbl    { font-size:11px; font-weight:700; letter-spacing:.08em; fill:#64748b; }
+      .txt    { font-size:13.5px; fill:#334155; }
+      .mono   { font-family:Consolas, "Courier New", monospace; font-size:12.5px; fill:#0f172a; }
+      .chip   { fill:#eff6ff; stroke:#bfdbfe; }
+      .chip-t { font-size:12.5px; font-weight:600; fill:#1e3a8a; text-anchor:middle; }
+    </style>
+    <marker id="s" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#94a3b8"/></marker>
+  </defs>
+
+  <!-- Card 1: datos -->
+  <rect class="card" x="20" y="24" width="380" height="404" rx="12"/>
+  <path d="M20 36 a12 12 0 0 1 12-12 h356 a12 12 0 0 1 12 12 v56 h-380 z" fill="#1d4ed8"/>
+  <text class="hd" x="38" y="56">Datos del sistema</text>
+  <text class="hd-sub" x="38" y="74">la cifra sale de PostgreSQL</text>
+  <rect x="38" y="108" width="344" height="52" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="q" x="52" y="132">«¿Cuántas laptops están</text>
+  <text class="q" x="52" y="150">con falla?»</text>
+  <text class="lbl" x="38" y="192">QUÉ HACE</text>
+  <text class="txt" x="38" y="214">Elige una herramienta, por ejemplo</text>
+  <text class="mono" x="38" y="234">buscar_activos(tipo=LAPTOP, estado=CON_FALLA)</text>
+  <text class="txt" x="38" y="258">La API revisa el permiso del rol y consulta</text>
+  <text class="txt" x="38" y="276">la base con los servicios existentes.</text>
+  <text class="lbl" x="38" y="306">QUÉ DEVUELVE</text>
+  <text class="txt" x="38" y="330">Los equipos encontrados y el total real.</text>
+  <text class="txt" x="38" y="348">Si el total es mayor que los mostrados,</text>
+  <text class="txt" x="38" y="366">lo dice y pide un filtro más preciso.</text>
+
+  <!-- Card 2: manual -->
+  <rect class="card" x="410" y="24" width="380" height="404" rx="12"/>
+  <path d="M410 36 a12 12 0 0 1 12-12 h356 a12 12 0 0 1 12 12 v56 h-380 z" fill="#6d28d9"/>
+  <text class="hd" x="428" y="56">Manual del sistema (RAG)</text>
+  <text class="hd-sub" x="428" y="74">responde con el texto del manual</text>
+  <rect x="428" y="108" width="344" height="52" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="q" x="442" y="132">«¿Cómo doy de alta a un</text>
+  <text class="q" x="442" y="150">usuario?»</text>
+  <text class="lbl" x="428" y="192">QUÉ HACE</text>
+  <text class="txt" x="428" y="214">Busca por palabras en el manual (BM25) y</text>
+  <text class="txt" x="428" y="232">trae solo las 2-3 secciones relevantes.</text>
+  <text class="mono" x="428" y="256">Manual/usuarios.md · Manual/activos.md …</text>
+  <text class="lbl" x="428" y="286">QUÉ DEVUELVE</text>
+  <text class="txt" x="428" y="310">La cuenta nace en LoginControl; el alta previa</text>
+  <text class="txt" x="428" y="328">es «¿No aparece? Buscar en LoginControl»; el</text>
+  <text class="txt" x="428" y="346">rol se cambia en el menú Usuarios.</text>
+  <text class="txt" x="428" y="370" style="fill:#6d28d9;font-weight:600">No inventa: contesta con el manual.</text>
+
+  <!-- Card 3: ayuda -->
+  <rect class="card" x="800" y="24" width="380" height="404" rx="12"/>
+  <path d="M800 36 a12 12 0 0 1 12-12 h356 a12 12 0 0 1 12 12 v56 h-380 z" fill="#b45309"/>
+  <text class="hd" x="818" y="56">Ayuda: borrador</text>
+  <text class="hd-sub" x="818" y="74">la persona confirma, no la IA</text>
+  <rect x="818" y="108" width="344" height="52" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="q" x="832" y="132">«Mi impresora no imprime»</text>
+  <text class="q" x="832" y="150"> </text>
+  <text class="lbl" x="818" y="192">QUÉ HACE</text>
+  <text class="txt" x="818" y="214">Prepara un borrador de ticket (o de incidente</text>
+  <text class="txt" x="818" y="232">si el equipo es concreto) con los datos que</text>
+  <text class="txt" x="818" y="250">la persona contó.</text>
+  <text class="lbl" x="818" y="282">QUÉ DEVUELVE</text>
+  <text class="txt" x="818" y="306">Una tarjeta en el panel: la persona revisa,</text>
+  <text class="txt" x="818" y="324">corrige y confirma. Hasta entonces no se</text>
+  <text class="txt" x="818" y="342">escribió nada en la base.</text>
+  <text class="txt" x="818" y="366" style="fill:#b45309;font-weight:600">El asistente nunca crea solo.</text>
+
+  <!-- Pie -->
+  <rect class="chip" x="20" y="460" width="150" height="44" rx="8"/>
+  <text class="chip-t" x="95" y="487">14 herramientas</text>
+  <rect class="chip" x="186" y="460" width="196" height="44" rx="8"/>
+  <text class="chip-t" x="284" y="487">23 secciones de manual</text>
+  <rect class="chip" x="398" y="460" width="196" height="44" rx="8"/>
+  <text class="chip-t" x="496" y="487">0 SQL generado</text>
+  <rect class="chip" x="610" y="460" width="300" height="44" rx="8"/>
+  <text class="chip-t" x="760" y="487">el rol decide qué herramientas ve</text>
+  <rect class="chip" x="926" y="460" width="254" height="44" rx="8"/>
+  <text class="chip-t" x="1053" y="487">«soy administrador» no da acceso</text>
+  <text x="20" y="534" style="font-size:13px;fill:#334155">Si no hay herramienta para lo que piden, lo dice: puede ser que el rol no tenga ese permiso.</text>
+  <text x="20" y="554" style="font-size:13px;fill:#334155">El modelo interpreta y redacta; el código decide, valida y consulta.</text>
+</svg>

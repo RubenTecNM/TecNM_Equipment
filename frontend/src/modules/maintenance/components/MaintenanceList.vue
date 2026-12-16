@@ -4,7 +4,7 @@ import { ApiError } from '../../../shared/api/http'
 import UiButton from '../../../shared/components/UiButton.vue'
 import UiLoading from '../../../shared/components/UiLoading.vue'
 import { useAuth } from '../../../shared/hooks/useAuth'
-import { formatDate } from '../../../shared/utils/format'
+import { formatDate, formatNumber } from '../../../shared/utils/format'
 import { maintenanceApi } from '../api'
 import {
   MAINTENANCE_STATUSES,
@@ -51,8 +51,9 @@ const rangeError = computed(() => dateRangeError(props.filters.from, props.filte
 
 // Solo cuenta la última petición (filtrar rápido no mezcla resultados).
 let requestId = 0
+const retryKey = ref(0)
 watch(
-  () => filtersToQuery(props.filters),
+  () => `${filtersToQuery(props.filters)}|${retryKey.value}`,
   () => {
     const current = ++requestId
     if (rangeError.value) {
@@ -196,7 +197,10 @@ const field = 'min-h-[44px] rounded-md border border-border bg-background px-2.5
     </form>
 
     <p v-if="rangeError" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ rangeError }}</p>
-    <p v-else-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <div v-else-if="error" role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ error }}</span>
+      <UiButton @click="retryKey++">Reintentar</UiButton>
+    </div>
 
     <UiLoading v-if="loading && !result">Cargando mantenimientos…</UiLoading>
     <p v-else-if="result && result.items.length === 0" class="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -236,7 +240,7 @@ const field = 'min-h-[44px] rounded-md border border-border bg-background px-2.5
     </div>
 
     <nav v-if="result && result.totalPages > 1" class="flex items-center justify-between" aria-label="Paginación de mantenimientos">
-      <p class="text-sm text-muted-foreground">Página {{ result.pageNumber }} de {{ result.totalPages }} · {{ result.totalCount }} registros</p>
+      <p class="text-sm text-muted-foreground">Página {{ result.pageNumber }} de {{ result.totalPages }} · {{ formatNumber(result.totalCount) }} registros</p>
       <div class="flex gap-2">
         <UiButton :disabled="filters.pageNumber <= 1" @click="change({ pageNumber: filters.pageNumber - 1 }, true)">Anterior</UiButton>
         <UiButton :disabled="filters.pageNumber >= result.totalPages" @click="change({ pageNumber: filters.pageNumber + 1 }, true)">Siguiente</UiButton>

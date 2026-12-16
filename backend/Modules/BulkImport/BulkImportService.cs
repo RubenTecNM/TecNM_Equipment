@@ -11,6 +11,8 @@ using TecnmInventario.Api.Core.Entities;
 using TecnmInventario.Api.Data;
 using TecnmInventario.Api.Modules.BulkImport;
 
+using TecnmInventario.Api.Modules.Assets;
+
 namespace TecnmInventario.Api.Modules.BulkImport;
 
 public sealed class BulkImportService
@@ -67,13 +69,21 @@ public sealed class BulkImportService
                 ? r
                 : r with { ManufacturerId = newManufacturers[r.NewManufacturer].ManufacturerId }).ToList();
             var newModels = await CreateModelsAsync(rows, command.File.FileName, now, cancellationToken);
+            // 3FN: fila sin modelo -> "Genérico" de (fabricante, tipo), uno por combinación.
+            var generics = new Dictionary<(long, long?), long>();
+            foreach (var key in rows.Where(r => r.ModelId is null && r.NewModel is null)
+                         .Select(r => (r.AssetTypeId, r.ManufacturerId)).Distinct())
+            {
+                generics[key] = (await AssetModelResolver.ResolveAsync(_context, _auditLog,
+                    key.AssetTypeId, key.ManufacturerId, null, _currentUser.UserId, cancellationToken)).ModelId;
+            }
+
             var assets = rows.Select(r => new Asset
             {
                 InventoryCode = r.InventoryCode!,
-                AssetTypeId = r.AssetTypeId,
                 AssetStatusId = status.AssetStatusId,
-                ManufacturerId = r.ManufacturerId,
-                ModelId = r.NewModel is null ? r.ModelId : newModels[ModelKey(r)].ModelId,
+                ModelId = r.ModelId
+                    ?? (r.NewModel is null ? generics[(r.AssetTypeId, r.ManufacturerId)] : newModels[ModelKey(r)].ModelId),
                 CurrentLocationId = r.LocationId,
                 SerialNumber = r.SerialNumber,
                 Hostname = r.Hostname,
@@ -96,7 +106,7 @@ public sealed class BulkImportService
                     oldData: null,
                     newData: new
                     {
-                        a.InventoryCode, a.AssetTypeId, a.AssetStatusId, a.ManufacturerId, a.ModelId,
+                        a.InventoryCode, a.AssetStatusId, a.ModelId,
                         a.CurrentLocationId, a.SerialNumber, a.Hostname, a.Notes, a.Version,
                         Source = "CARGA_MASIVA", File = command.File.FileName
                     },
@@ -138,10 +148,11 @@ public sealed class BulkImportService
         return manufacturers;
     }
 
-    private static (long?, string) ModelKey(CheckedRow row) => (row.ManufacturerId, row.NewModel!.ToUpperInvariant());
+    private static (long?, long, string) ModelKey(CheckedRow row)
+        => (row.ManufacturerId, row.AssetTypeId, row.NewModel!.ToUpperInvariant());
 
-    // Un modelo por fabricante y nombre, aunque venga en varias filas; toma el tipo de la primera.
-    private async Task<Dictionary<(long?, string), Model>> CreateModelsAsync(
+    // Un modelo por fabricante, tipo y nombre (3FN), aunque venga en varias filas.
+    private async Task<Dictionary<(long?, long, string), Model>> CreateModelsAsync(
         IReadOnlyList<CheckedRow> rows, string fileName, DateTime now, CancellationToken cancellationToken)
     {
         var models = rows.Where(r => r.NewModel is not null).DistinctBy(ModelKey).ToDictionary(ModelKey, r => new Model

@@ -1,6 +1,6 @@
 -- ============================================================
 -- SOLO LOGINCONTROL — backend/Modules/Auth/specs/auth.spec.md
--- El inventario entra solo por LoginControl: sin contraseña, sin registro, sin login directo
+-- El inventario entra solo por LoginControl (salvo admin:local, abajo): sin contraseña, sin registro, sin login directo
 -- Google/Microsoft, sin administración de roles ni de permisos, sin permisos por usuario.
 -- Quedan tres roles con permisos FIJOS (matriz exacta, paso 6):
 --   ADMIN            correo en Auth:AdminEmails; la API lo recalcula en CADA login (sube o baja). Todos los permisos.
@@ -12,6 +12,7 @@
 -- retirados se dan de BAJA LÓGICA (is_deleted, deleted_at, deleted_by = cuenta "system") con su fila DELETE en
 -- audit_log; los usuarios que cambian de rol o de origen se auditan como UPDATE. Excepciones documentadas:
 --   1. password_hash se vacía (credenciales, no historial). El snapshot de auditoría no lleva el hash.
+--      Se conserva el de admin:local: es el acceso de respaldo cuando LoginControl falta o no responde (tecnm admin password).
 --   2. role_permissions (tabla puente sin is_deleted): se quitan las filas de TECNICO y USUARIO_GENERAL fuera de la
 --      matriz fija, cada una con su fila DELETE en audit_log (record_id = role_id). Las de roles o permisos dados de
 --      baja se conservan: no otorgan nada (RolePermissionService ignora roles y permisos borrados).
@@ -43,7 +44,7 @@ SELECT (SELECT user_id FROM app_users WHERE username = 'system') AS user_id;
 UPDATE refresh_tokens SET revoked_at = now()
 WHERE revoked_at IS NULL
   AND (EXISTS (SELECT 1 FROM roles WHERE NOT is_deleted AND code NOT IN ('ADMIN', 'TECNICO', 'USUARIO_GENERAL'))
-       OR EXISTS (SELECT 1 FROM app_users WHERE auth_source <> 'sso' OR password_hash IS NOT NULL));
+       OR EXISTS (SELECT 1 FROM app_users WHERE username <> 'admin:local' AND (auth_source <> 'sso' OR password_hash IS NOT NULL)));
 
 -- 2. RESPONSABLE_AREA y cualquier rol creado a mano → su gente pasa a USUARIO_GENERAL (TECNICO y ADMIN se conservan).
 WITH moved AS (
@@ -107,12 +108,14 @@ CREATE TEMP TABLE _slc_matrix (role_code text, permission_code text) ON COMMIT D
 INSERT INTO _slc_matrix (role_code, permission_code) VALUES
   ('USUARIO_GENERAL', 'tickets.create'), ('USUARIO_GENERAL', 'locations.view'),
   ('USUARIO_GENERAL', 'assistant.use'), ('USUARIO_GENERAL', 'assistant.tickets.propose'),
+  ('USUARIO_GENERAL', 'notifications.use'),
   ('TECNICO', 'tickets.create'), ('TECNICO', 'tickets.manage'),
   ('TECNICO', 'incidents.view'), ('TECNICO', 'incidents.create'), ('TECNICO', 'incidents.resolve'),
   ('TECNICO', 'maintenance.view'), ('TECNICO', 'maintenance.manage'),
-  ('TECNICO', 'assets.view'), ('TECNICO', 'components.manage'), ('TECNICO', 'software.manage'),
+  ('TECNICO', 'assets.view'), ('TECNICO', 'assignments.manage'), ('TECNICO', 'components.manage'), ('TECNICO', 'software.manage'),
   ('TECNICO', 'history.view'), ('TECNICO', 'locations.view'), ('TECNICO', 'users.view'),
-  ('TECNICO', 'assistant.use'), ('TECNICO', 'assistant.tickets.propose');
+  ('TECNICO', 'assistant.use'), ('TECNICO', 'assistant.tickets.propose'),
+  ('TECNICO', 'notifications.use');
 
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.role_id, p.permission_id
@@ -140,14 +143,14 @@ SELECT 'role_permissions', role_id, 'DELETE', jsonb_build_object('Role', role_co
        (SELECT user_id FROM _slc_system)
 FROM removed;
 
--- 7. Excepción 1 (regla 20): toda cuenta es de SSO, sin contraseña (un solo UPDATE cumple
+-- 7. Excepción 1 (regla 20): toda cuenta, menos admin:local, es de SSO, sin contraseña (un solo UPDATE cumple
 --    app_users_auth_source_hash_chk). welcome_seen = true: la pantalla de bienvenida ya no existe.
 --    El snapshot no lleva el hash (regla 16).
 WITH migrated AS (
   UPDATE app_users u
   SET auth_source = 'sso', password_hash = NULL, welcome_seen = true, updated_by = (SELECT user_id FROM _slc_system)
   FROM app_users old
-  WHERE old.user_id = u.user_id
+  WHERE old.user_id = u.user_id AND u.username <> 'admin:local'
     AND (u.auth_source <> 'sso' OR u.password_hash IS NOT NULL OR NOT u.welcome_seen)
   RETURNING u.user_id, old.auth_source AS old_source, old.password_hash IS NOT NULL AS had_password,
             old.welcome_seen AS old_welcome, u.version
