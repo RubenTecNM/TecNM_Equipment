@@ -42,7 +42,7 @@ public sealed class ComponentsService
         await _validation.ValidateAsync(command, cancellationToken);
         return await _transactions.RunAsync<ComponentWriteResponse>(async () =>
         {
-            await ComponentRules.EnsureAssetInServiceAsync(_context, command.AssetId, cancellationToken);
+            await ComponentRules.EnsureAssetInMaintenanceAsync(_context, command.AssetId, cancellationToken);
 
             var now = DateTime.UtcNow;
             var component = new AssetComponent
@@ -139,7 +139,7 @@ public sealed class ComponentsService
         await _validation.ValidateAsync(command, cancellationToken);
         return await _transactions.RunAsync<ComponentWriteResponse>(async () =>
         {
-            await ComponentRules.EnsureAssetInServiceAsync(_context, command.AssetId, cancellationToken);
+            await ComponentRules.EnsureAssetInMaintenanceAsync(_context, command.AssetId, cancellationToken);
             var component = await ComponentRules.LoadAsync(
                 _context, command.AssetId, command.AssetComponentId, command.ExpectedVersion, cancellationToken);
 
@@ -182,7 +182,7 @@ public sealed class ComponentsService
         await _validation.ValidateAsync(command, cancellationToken);
         return await _transactions.RunAsync<ComponentWriteResponse>(async () =>
         {
-            await ComponentRules.EnsureAssetInServiceAsync(_context, command.AssetId, cancellationToken);
+            await ComponentRules.EnsureAssetInMaintenanceAsync(_context, command.AssetId, cancellationToken);
             var old = await ComponentRules.LoadAsync(
                 _context, command.AssetId, command.AssetComponentId, command.ExpectedVersion, cancellationToken);
 
@@ -251,7 +251,7 @@ public sealed class ComponentsService
         await _validation.ValidateAsync(command, cancellationToken);
         return await _transactions.RunAsync<ComponentWriteResponse>(async () =>
         {
-            await ComponentRules.EnsureAssetInServiceAsync(_context, command.AssetId, cancellationToken);
+            await ComponentRules.EnsureAssetInMaintenanceAsync(_context, command.AssetId, cancellationToken);
             var component = await ComponentRules.LoadAsync(
                 _context, command.AssetId, command.AssetComponentId, command.ExpectedVersion, cancellationToken);
 

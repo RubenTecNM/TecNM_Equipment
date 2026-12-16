@@ -146,9 +146,6 @@ public partial class TecnmInventarioDbContext : DbContext
             entity.Property(e => e.TaxAmount)
                 .HasPrecision(14, 2)
                 .HasColumnName("tax_amount");
-            entity.Property(e => e.TotalAmount)
-                .HasPrecision(14, 2)
-                .HasColumnName("total_amount");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("updated_at");
@@ -157,8 +154,6 @@ public partial class TecnmInventarioDbContext : DbContext
                 .HasDefaultValue(1)
                 .IsConcurrencyToken()
                 .HasColumnName("version");
-            entity.Property(e => e.WarrantyEnd).HasColumnName("warranty_end");
-            entity.Property(e => e.WarrantyStart).HasColumnName("warranty_start");
 
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.AcquisitionCreatedByNavigations)
                 .HasForeignKey(d => d.CreatedBy)
@@ -280,7 +275,7 @@ public partial class TecnmInventarioDbContext : DbContext
 
             entity.HasIndex(e => e.CurrentLocationId, "ix_assets_active_location").HasFilter("(is_deleted = false)");
 
-            entity.HasIndex(e => e.AssetTypeId, "ix_assets_active_type").HasFilter("(is_deleted = false)");
+            entity.HasIndex(e => e.ModelId, "ix_assets_active_model").HasFilter("(is_deleted = false)");
 
             entity.HasIndex(e => e.SerialNumber, "ux_assets_serial_nonempty")
                 .IsUnique()
@@ -290,7 +285,6 @@ public partial class TecnmInventarioDbContext : DbContext
                 .UseIdentityAlwaysColumn()
                 .HasColumnName("asset_id");
             entity.Property(e => e.AssetStatusId).HasColumnName("asset_status_id");
-            entity.Property(e => e.AssetTypeId).HasColumnName("asset_type_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
@@ -308,7 +302,6 @@ public partial class TecnmInventarioDbContext : DbContext
                 .HasComment("Código de inventario estable e independiente de la ubicación (ej. TEC-PC-0001).")
                 .HasColumnName("inventory_code");
             entity.Property(e => e.IsDeleted).HasColumnName("is_deleted");
-            entity.Property(e => e.ManufacturerId).HasColumnName("manufacturer_id");
             entity.Property(e => e.ModelId).HasColumnName("model_id");
             entity.Property(e => e.Notes).HasColumnName("notes");
             entity.Property(e => e.SerialNumber)
@@ -327,11 +320,6 @@ public partial class TecnmInventarioDbContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("assets_asset_status_id_fkey");
 
-            entity.HasOne(d => d.AssetType).WithMany(p => p.Assets)
-                .HasForeignKey(d => d.AssetTypeId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("assets_asset_type_id_fkey");
-
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.AssetCreatedByNavigations)
                 .HasForeignKey(d => d.CreatedBy)
                 .HasConstraintName("assets_created_by_fkey");
@@ -344,12 +332,9 @@ public partial class TecnmInventarioDbContext : DbContext
                 .HasForeignKey(d => d.DeletedBy)
                 .HasConstraintName("assets_deleted_by_fkey");
 
-            entity.HasOne(d => d.Manufacturer).WithMany(p => p.Assets)
-                .HasForeignKey(d => d.ManufacturerId)
-                .HasConstraintName("assets_manufacturer_id_fkey");
-
             entity.HasOne(d => d.Model).WithMany(p => p.Assets)
                 .HasForeignKey(d => d.ModelId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("assets_model_id_fkey");
 
             entity.HasOne(d => d.UpdatedByNavigation).WithMany(p => p.AssetUpdatedByNavigations)
@@ -491,7 +476,6 @@ public partial class TecnmInventarioDbContext : DbContext
             entity.Property(e => e.AssetDisposalId)
                 .UseIdentityAlwaysColumn()
                 .HasColumnName("asset_disposal_id");
-            entity.Property(e => e.ActDocumentPath).HasColumnName("act_document_path");
             entity.Property(e => e.AssetId).HasColumnName("asset_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
@@ -1766,6 +1750,7 @@ public partial class TecnmInventarioDbContext : DbContext
             entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.DeletedBy).HasColumnName("deleted_by");
             entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.Property(e => e.IsDeleted).HasColumnName("is_deleted");
             entity.Property(e => e.MaintenanceTypeId).HasColumnName("maintenance_type_id");
             entity.Property(e => e.NextMaintenanceAt).HasColumnName("next_maintenance_at");
@@ -1902,7 +1887,7 @@ public partial class TecnmInventarioDbContext : DbContext
 
             entity.ToTable("models", "inventario");
 
-            entity.HasIndex(e => new { e.ManufacturerId, e.ModelName }, "models_manufacturer_id_model_name_key").IsUnique();
+            entity.HasIndex(e => new { e.ManufacturerId, e.AssetTypeId, e.ModelName }, "uq_models_identity").IsUnique().AreNullsDistinct(false);
 
             entity.Property(e => e.ModelId)
                 .UseIdentityAlwaysColumn()
@@ -1929,6 +1914,7 @@ public partial class TecnmInventarioDbContext : DbContext
 
             entity.HasOne(d => d.AssetType).WithMany(p => p.Models)
                 .HasForeignKey(d => d.AssetTypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("models_asset_type_id_fkey");
 
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.ModelCreatedByNavigations)

@@ -2,7 +2,9 @@
 
 ## Roles y qué puede hacer cada uno
 Hay tres roles. **ADMIN** (Administrador): control total; da de alta, mueve y asigna activos, atiende incidentes,
-tickets y mantenimientos, hace levantamientos, bajas, carga masiva, historial y reportes, y decide quién es técnico.
+tickets y mantenimientos, hace levantamientos, bajas, carga masiva, historial y reportes, y decide quién es técnico
+desde el menú Usuarios. Los ADMIN no se asignan en esa pantalla: se definen por configuración (ADMIN_EMAILS) y se
+recalculan en cada inicio de sesión.
 **TECNICO** (Técnico): ve y atiende todos los tickets, incidentes y mantenimientos; consulta activos, componentes,
 software, historial y ubicaciones.
 **USUARIO_GENERAL** (alumnos y maestros): ve sus equipos asignados y las ubicaciones, levanta y da seguimiento a sus

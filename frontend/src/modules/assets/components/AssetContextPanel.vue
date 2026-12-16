@@ -12,7 +12,8 @@ import AssetTag from '../../../shared/components/AssetTag.vue'
 
 // Contexto del equipo en el detalle de un incidente o ticket: dónde está, quién lo tiene y qué le ha pasado.
 // Solo con assets.view (quien lo monta lo verifica); cada parte falla por separado sin tumbar el panel.
-const props = defineProps<{ assetId: number; excludeIncidentId?: number }>()
+// hideIdentity: quien lo monta ya muestra el código y el estado del equipo (detalle de incidente).
+const props = defineProps<{ assetId: number; excludeIncidentId?: number; hideIdentity?: boolean }>()
 
 const { hasPermission } = useAuth()
 const asset = ref<AssetDetail | null>(null)
@@ -54,11 +55,11 @@ watch(
     <p v-if="error" role="alert" class="text-sm text-destructive-ink">{{ error }}</p>
     <p v-else-if="!asset" class="text-sm text-muted-foreground">Cargando…</p>
     <template v-else>
-      <div class="flex flex-wrap items-center gap-2">
+      <div v-if="!props.hideIdentity" class="flex flex-wrap items-center gap-2">
         <AssetTag :code="asset.inventoryCode" :to="`/assets/${asset.assetId}`" />
         <span :class="['chip', assetStatusView(asset.statusCode).chip]">{{ asset.statusCode.replace(/_/g, ' ').toLowerCase() }}</span>
       </div>
-      <dl class="mt-3 space-y-2 text-sm">
+      <dl :class="[props.hideIdentity ? '' : 'mt-3', 'space-y-2 text-sm']">
         <div v-if="asset.manufacturerName || asset.modelName">
           <dt class="text-muted-foreground">Modelo</dt>
           <dd class="text-foreground">{{ [asset.manufacturerName, asset.modelName].filter(Boolean).join(' ') }}</dd>

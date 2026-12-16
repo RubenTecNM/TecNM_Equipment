@@ -16,7 +16,9 @@ public class CsrfMiddleware
     // Solo el arnés de pruebas (ApiFactory) abre sesión con POST /api/auth/login; el login real es por LoginControl.
     private static readonly string[] ExemptPrefixes =
     [
-        "/api/auth/login"
+        "/api/auth/login",
+        // El negotiate del hub no escribe datos; el hub solo empuja { unread }.
+        "/api/hubs/notifications/negotiate"
     ];
 
     private readonly RequestDelegate _next;

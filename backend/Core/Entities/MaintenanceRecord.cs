@@ -31,6 +31,8 @@ public partial class MaintenanceRecord
 
     public long? UpdatedBy { get; set; }
 
+    public bool IsActive { get; set; } = true;
+
     public bool IsDeleted { get; set; }
 
     public DateTime? DeletedAt { get; set; }

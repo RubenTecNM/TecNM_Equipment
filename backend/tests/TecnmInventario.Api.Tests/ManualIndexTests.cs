@@ -5,6 +5,7 @@ namespace TecnmInventario.Api.Tests;
 /// <summary>RAG del asistente: el manual embebido se carga y la búsqueda trae la sección correcta.</summary>
 public class ManualIndexTests
 {
+    private const string Usuarios = "Crear un usuario, dar de alta o asignar su rol (técnico o usuario general)";
     private static readonly ManualIndex Manual = new();
 
     [Theory]
@@ -18,6 +19,11 @@ public class ManualIndexTests
     [InlineData("¿cómo muevo un equipo a otro laboratorio?", "Mover un activo de ubicación")]
     [InlineData("programar mantenimiento preventivo", "Programar un mantenimiento")]
     [InlineData("conteo físico del inventario", "Levantamiento físico (conteo de inventario)")]
+    [InlineData("¿cómo creo un usuario?", Usuarios)]
+    [InlineData("cómo dar de alta a una persona que no aparece", Usuarios)]
+    [InlineData("¿cómo hago técnico a un usuario?", Usuarios)]
+    [InlineData("¿dónde asigno el rol de usuario general?", Usuarios)]
+    [InlineData("¿quién puede entrar y quién es administrador?", "Roles y qué puede hacer cada uno")]
     // Frases tal como las mandó el modelo en la evaluación.
     [InlineData("cómo registrar un equipo nuevo en el sistema", "Dar de alta activos")]
     [InlineData("qué puede hacer un administrador en el sistema", "Roles y qué puede hacer cada uno")]

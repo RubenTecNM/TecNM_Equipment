@@ -17,6 +17,96 @@ public class CliDeployLogicTests
     }
 
     [Fact]
+    public void Tarea_de_Windows_cada_hora()
+    {
+        var xml = System.Xml.Linq.XDocument.Parse(BackupSchedule.WindowsTaskXml(@"C:\Prog & Co\tecnm.exe", @"C:\repo", new DateTime(2026, 12, 14)));
+        string Value(string name) => xml.Descendants().First(e => e.Name.LocalName == name).Value;
+        Assert.Equal("false", Value("DisallowStartIfOnBatteries"));
+        Assert.Equal("true", Value("StartWhenAvailable"));
+        Assert.Equal(@"C:\Prog & Co\tecnm.exe", Value("Command"));
+        Assert.Equal("backup run --scheduled", Value("Arguments"));
+        Assert.Contains("PT1H", xml.ToString());
+        Assert.Equal("PT4H", Value("ExecutionTimeLimit"));
+        var rep = xml.Descendants().Single(e => e.Name.LocalName == "Repetition");
+        Assert.Equal("PT1H", rep.Elements().Single(e => e.Name.LocalName == "Interval").Value);
+        Assert.Equal("P1D", rep.Elements().Single(e => e.Name.LocalName == "Duration").Value);
+    }
+
+    [Fact]
+    public void Tarea_de_Windows_tiene_nombre_por_clon()
+    {
+        var a = BackupSchedule.TaskName(@"C:\Users\ana\tecnm-inventario");
+        Assert.StartsWith("TecNM Inventario respaldo (tecnm-inventario ", a);
+        Assert.Equal(a, BackupSchedule.TaskName(@"c:\users\ana\tecnm-inventario\")); // misma carpeta, mismo nombre
+        Assert.NotEqual(a, BackupSchedule.TaskName(@"D:\otro\tecnm-inventario")); // mismo nombre de carpeta, otro clon
+        Assert.DoesNotContain(a, c => "\\/:*?\"<>|".Contains(c)); // caracteres que el Programador de tareas no acepta
+    }
+
+    [Fact]
+    public void Tarea_vieja_solo_es_de_este_clon_si_apunta_a_su_carpeta()
+    {
+        const string Root = @"C:\repos\tecnm";
+        var mine = BackupSchedule.WindowsTaskXml(@"C:\Program Files\tecnm\tecnm.exe", Root, new DateTime(2026, 12, 1));
+        Assert.True(BackupSchedule.TaskIsFor(mine, Root));
+        Assert.True(BackupSchedule.TaskIsFor(mine, @"c:\REPOS\tecnm\"));
+        Assert.False(BackupSchedule.TaskIsFor(mine, @"C:\repos\tecnm-2"));
+        Assert.False(BackupSchedule.TaskIsFor(BackupSchedule.WindowsTaskXml(@"C:\x\tecnm.exe", @"D:\otro", DateTime.Today), Root));
+        // Formato más viejo (schtasks /TR): sin WorkingDirectory, solo el exe; es mío si el exe está dentro de mi carpeta.
+        static string Old(string exe) => $"""
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>"{exe}"</Command><Arguments>respaldar</Arguments></Exec></Actions></Task>
+            """;
+        Assert.True(BackupSchedule.TaskIsFor(Old(@"C:\repos\tecnm\dist\tecnm.exe"), Root));
+        Assert.False(BackupSchedule.TaskIsFor(Old(@"C:\Users\ana\bin\tecnm.exe"), Root)); // no se sabe: no se toca
+        Assert.False(BackupSchedule.TaskIsFor(Old(@"C:\repos\tecnm-2\dist\tecnm.exe"), Root));
+        Assert.False(BackupSchedule.TaskIsFor("no es xml", Root));
+    }
+
+    [Fact]
+    public void Crontab_cambia_la_linea_vieja_por_la_horaria_solo_de_este_clon()
+    {
+        const string Root = "/srv/50%'s", Other = "/home/otro/tecnm";
+        var current = "MAILTO=\"\"\n"
+            + $"0 2 * * * TECNM_ROOT=\"{Root}\" \"/usr/local/bin/tecnm\" respaldar >> \"{Root}/database/backups/respaldo.log\" 2>&1\n"
+            + $"0 2 * * * TECNM_ROOT=\"{Other}\" \"/usr/local/bin/tecnm\" respaldar >> \"{Other}/database/backups/respaldo.log\" 2>&1\n"
+            + "5 3 * * * /usr/bin/otra-cosa\n";
+        Assert.Equal(CronState.Legacy, BackupSchedule.CronStateOf(current, Root));
+        Assert.Equal(CronState.None, BackupSchedule.CronStateOf("5 3 * * * /usr/bin/otra-cosa\n", Root));
+
+        var text = BackupSchedule.Crontab(current, "/opt/te cnm/tecnm", Root, Root + "/database/backups/respaldo.log");
+        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.DoesNotContain(lines, l => l.Contains(" respaldar") && l.Contains(Root));
+        Assert.Single(lines, l => l.Contains(" respaldar") && l.Contains(Other)); // el otro clon no se toca
+        Assert.Contains("MAILTO=\"\"", lines);
+        Assert.Contains("5 3 * * * /usr/bin/otra-cosa", lines);
+        var line = Assert.Single(lines, l => l.Contains("backup run --scheduled"));
+        Assert.StartsWith("0 * * * * ", line);
+        // ionice es opcional: sin él la línea arranca igual (cron usa /bin/sh).
+        Assert.Contains(@"TECNM_ROOT='/srv/50\%'\''s' nice -n 19 $(command -v ionice >/dev/null && echo ionice -c3) '/opt/te cnm/tecnm' backup run --scheduled", line);
+        Assert.Contains(@">> '/srv/50\%'\''s/database/backups/respaldo.log' 2>&1", line);
+        Assert.Equal(CronState.Hourly, BackupSchedule.CronStateOf(text, Root));
+        Assert.Equal(CronState.Legacy, BackupSchedule.CronStateOf(text, Other));
+
+        // Reinstalar no duplica la línea; la horaria de otro clon se conserva.
+        var other = BackupSchedule.Crontab(text, "/t", Other, "/o.log");
+        Assert.Equal(CronState.Hourly, BackupSchedule.CronStateOf(other, Root));
+        Assert.Equal(CronState.Hourly, BackupSchedule.CronStateOf(other, Other));
+        Assert.Equal(2, other.Split('\n').Count(l => l.Contains("backup run --scheduled")));
+        Assert.Single(BackupSchedule.Crontab(text, "/opt/te cnm/tecnm", Root, "/x.log").Split('\n'), l => l.Contains("backup run --scheduled"));
+        Assert.EndsWith("\n", BackupSchedule.Crontab("no crontab for tecnm\n", "/t", "/r", "/l"));
+        Assert.DoesNotContain("no crontab", BackupSchedule.Crontab("no crontab for tecnm\n", "/t", "/r", "/l"));
+    }
+
+    [Fact]
+    public void Respaldo_viejo_o_ausente_se_marca_como_atrasado()
+    {
+        var now = new DateTime(2026, 12, 14, 9, 0, 0);
+        Assert.True(BackupSchedule.IsStale(null, now));
+        Assert.True(BackupSchedule.IsStale("20261213-020000", now.AddHours(4)));
+        Assert.False(BackupSchedule.IsStale("20261214-020000", now));
+    }
+
+    [Fact]
     public void Sandbox_env_genera_secretos_que_faltan_y_conserva_los_que_ya_hay()
     {
         var example = File.ReadAllText(RepoFile("database", ".env.example"));
@@ -80,6 +170,19 @@ public class CliDeployLogicTests
         Assert.False(AdminPassword.Verify("otra-clave-larga", hash));
         Assert.False(AdminPassword.Verify("", null));
         Assert.False(AdminPassword.Verify("x", "no.es-un-hash"));
+    }
+
+    [Fact]
+    public void Contrasena_local_la_entiende_la_API_y_update_solo_exige_el_acceso_si_LoginControl_ya_se_captura()
+    {
+        var hash = AdminPassword.Hash("una-clave-de-prueba");
+        Assert.True(TecnmInventario.Api.Modules.Auth.LocalAdminAccess.VerifyPassword("una-clave-de-prueba", hash));
+        Assert.False(TecnmInventario.Api.Modules.Auth.LocalAdminAccess.VerifyPassword("otra-clave-distinta", hash));
+        Assert.NotNull(Deployment.LocalPasswordProblem("corta"));
+        Assert.Null(Deployment.LocalPasswordProblem("una-clave-de-prueba"));
+
+        Assert.False(ProdEnv.CentralStarted(ProdEnv.Parse(ProdEnv.Generate("h"))));
+        Assert.True(ProdEnv.CentralStarted(new Dictionary<string, string> { ["LOGINCONTROL_API_KEY"] = "k" }));
     }
 
     [Fact]
@@ -241,6 +344,7 @@ public class CliDeployLogicTests
         var order = SqlScripts.ProductionOrder(File.ReadAllText(RepoFile("scripts", "README.md"))).ToList();
 
         Assert.Equal(["scripts/add-tecnico-role.sql", "scripts/solo-logincontrol.sql"], order.TakeLast(2));
+        Assert.True(order.IndexOf("scripts/add-assignments-permission.sql") is >= 0 and var i && i < order.IndexOf("scripts/add-tecnico-role.sql"));
         Assert.True(order.IndexOf("scripts/add-timeline-views-and-row-locks.sql") < order.IndexOf("scripts/solo-logincontrol.sql"));
         Assert.DoesNotContain(order, s => s.Contains("check-", StringComparison.Ordinal) || s.Contains("_pendiente", StringComparison.Ordinal));
     }

@@ -16,6 +16,12 @@ const routes: RouteRecordRaw[] = [
       },
     },
   },
+  {
+    path: '/users/:userId',
+    name: 'user-custody',
+    component: () => import('./views/UserCustodyPage.vue'),
+    meta: { title: 'Usuario', permission: 'assets.view' },
+  },
 ]
 
 export default routes

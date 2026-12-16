@@ -170,7 +170,7 @@ public class AssetsController : ControllerBase
         long AssignedTo, long AssignmentTypeId, long? LocationId, DateTime? AssignedAt, string? Notes);
 
     [HttpPost("{assetId:long}/assignments")]
-    [Authorize(Policy = "assets.update")]
+    [Authorize(Policy = "assignments.manage")]
     public async Task<ActionResult<CreateAssetAssignmentResponse>> CreateAssetAssignment(
         long assetId,
         [FromQuery] int expectedVersion,
@@ -197,7 +197,7 @@ public class AssetsController : ControllerBase
     }
 
     [HttpPost("{assetId:long}/assignments/{assignmentId:long}/return")]
-    [Authorize(Policy = "assets.update")]
+    [Authorize(Policy = "assignments.manage")]
     public async Task<ActionResult<EndAssetAssignmentResponse>> ReturnAssetAssignment(
         long assetId,
         long assignmentId,

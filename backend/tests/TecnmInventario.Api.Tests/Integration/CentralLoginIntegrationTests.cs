@@ -256,6 +256,23 @@ public sealed class CentralLoginIntegrationTests : PostgresTestBase
             $"SELECT count(*) FROM inventario.refresh_tokens WHERE user_id = {userId} AND revoked_at IS NULL"));
     }
 
+    // 3FN: el id de LoginControl sale del vínculo (no del token); sin vínculo, renovar cierra la sesión.
+    [DockerFact]
+    public async Task Refresh_SinVinculoDeLoginControl_CierraLaSesion()
+    {
+        await using var env = await CreateEnvAsync();
+        var userId = await env.InsertUserAsync("cl_sinvinculo", $"sinvinculo@{Domain}", "USUARIO_GENERAL");
+        env.Central.MicrosoftEmail = $"sinvinculo@{Domain}";
+        Assert.True((await env.LoginAsync()).SessionCookie);
+        Assert.Equal(HttpStatusCode.OK, (await env.RefreshAsync()).StatusCode);
+
+        await env.Db.ExecuteAsync($"DELETE FROM inventario.user_external_logins WHERE user_id = {userId}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await env.RefreshAsync()).StatusCode);
+        Assert.Equal(0, await env.Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM inventario.refresh_tokens WHERE user_id = {userId} AND revoked_at IS NULL"));
+    }
+
     // Contrato sección 6: validate-session en la petición protegida; 401 central = 401 local.
     [DockerTheory]
     [InlineData(HttpStatusCode.NoContent, HttpStatusCode.OK)]

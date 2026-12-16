@@ -11,12 +11,16 @@ public sealed record CreateAcquisitionCommand(
     DateOnly? AcquiredAt,
     decimal? Subtotal,
     decimal? TaxAmount,
-    decimal? TotalAmount,
     string CurrencyCode,
-    DateOnly? WarrantyStart,
-    DateOnly? WarrantyEnd,
     string? Notes,
     IReadOnlyList<AcquisitionAssetInput> Assets);
+
+/// <summary>Total de la compra = subtotal + impuesto (3FN: no se guarda). Null si no hay ninguno.</summary>
+public static class AcquisitionTotals
+{
+    public static decimal? Of(decimal? subtotal, decimal? tax)
+        => subtotal is null && tax is null ? null : (subtotal ?? 0) + (tax ?? 0);
+}
 
 public sealed record CreateAcquisitionResponse(long AcquisitionId, int AssetCount, int Version);
 
@@ -39,8 +43,6 @@ public sealed record GetAcquisitionByIdResponse(
     decimal? TaxAmount,
     decimal? TotalAmount,
     string CurrencyCode,
-    DateOnly? WarrantyStart,
-    DateOnly? WarrantyEnd,
     string? Notes,
     int Version,
     IReadOnlyList<AcquisitionAssetLine> Assets);

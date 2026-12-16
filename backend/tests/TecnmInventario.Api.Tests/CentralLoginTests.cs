@@ -108,7 +108,7 @@ public class CentralLoginTests
                 LoginControl = new() { BaseUrl = "https://login.test", ModuleId = Guid.NewGuid().ToString(), ApiKey = new string('k', 64) },
             });
             return new AuthService(Context, new HttpContextAccessor { HttpContext = Http }, Central, Sessions, Audit, options,
-                    NullLogger<AuthService>.Instance, Hooks, null!, null!, null!, TestRunners.NoValidators, TestRunners.Inline)
+                    NullLogger<AuthService>.Instance, Hooks, null!, null!, null!, TestRunners.NoValidators, TestRunners.Inline, null!)
                 .CentralLoginAsync(new CentralLoginCommand(ticket, code, state), default);
         }
 

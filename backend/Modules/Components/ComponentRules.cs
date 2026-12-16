@@ -12,8 +12,8 @@ internal static class ComponentRules
     public static string? NullIfBlank(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>Activo existente y en servicio: a un activo dado de baja no se le cambia hardware.</summary>
-    public static async Task EnsureAssetInServiceAsync(TecnmInventarioDbContext context, long assetId, CancellationToken ct)
+    /// <summary>Activo existente y EN_MANTENIMIENTO: el hardware solo cambia durante un mantenimiento.</summary>
+    public static async Task EnsureAssetInMaintenanceAsync(TecnmInventarioDbContext context, long assetId, CancellationToken ct)
     {
         // Regla 19: lock del activo antes de comprobar su estado, para que una baja concurrente no se cuele.
         await AssetRowLock.LockForCheckAsync(context, assetId, ct);
@@ -27,6 +27,12 @@ internal static class ComponentRules
         if (status == AssetStatusCodes.DadoDeBaja)
         {
             throw new BusinessRuleViolationException("El activo está dado de baja; no se pueden cambiar sus componentes.");
+        }
+
+        if (status != AssetStatusCodes.EnMantenimiento)
+        {
+            throw new BusinessRuleViolationException(
+                "Solo se pueden cambiar componentes con el equipo en mantenimiento. Abre un mantenimiento primero.");
         }
     }
 

@@ -71,9 +71,9 @@ public static class SessionPrincipalValidator
             return;
         }
 
-        // El administrador local solo existe mientras LoginControl no esté configurado.
+        // El administrador local solo existe mientras LoginControl no esté configurado o no responda.
         if (state.Username == AuthService.LocalAdminUsername
-            && services.GetRequiredService<IOptions<AuthOptions>>().Value.LoginControl.IsConfigured)
+            && !await services.GetRequiredService<LocalAdminAccess>().IsAllowedAsync(context.HttpContext.RequestAborted))
         {
             context.Fail("El acceso local está bloqueado.");
             return;

@@ -319,8 +319,8 @@ public sealed class IncidentAssetRaceTests : PostgresTestBase
     {
         var inventoryCode = $"RACE-{iteration}-{Guid.NewGuid():N}"[..24];
         var assetId = await ScalarAsync<long>(db, $"""
-            insert into inventario.assets (inventory_code, asset_type_id, asset_status_id, created_by)
-            select '{inventoryCode}', at.asset_type_id, st.asset_status_id, 1
+            insert into inventario.assets (inventory_code, model_id, asset_status_id, created_by)
+            select '{inventoryCode}', inventario.generic_model_id(at.asset_type_id), st.asset_status_id, 1
             from inventario.asset_types at, inventario.asset_statuses st
             where at.code = 'PC' and st.code = '{assetStatusCode}'
             returning asset_id

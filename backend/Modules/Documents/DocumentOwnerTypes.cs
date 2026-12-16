@@ -11,9 +11,10 @@ public static class DocumentOwnerTypes
     public const string AssetDisposal = "ASSET_DISPOSAL";
     public const string Acquisition = "ACQUISITION";
     public const string Ticket = "TICKET";
+    public const string CustodyVoucher = "CUSTODY_VOUCHER";
 
     public static readonly IReadOnlyList<string> All = new[]
     {
-        Incident, Maintenance, AssetDisposal, Acquisition, Ticket
+        Incident, Maintenance, AssetDisposal, Acquisition, Ticket, CustodyVoucher
     };
 }

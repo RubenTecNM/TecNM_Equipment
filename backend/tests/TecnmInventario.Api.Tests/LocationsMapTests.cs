@@ -34,7 +34,7 @@ public class LocationsMapTests
 
         Asset Asset(long id, long? locationId, long statusId) => new()
         {
-            AssetId = id, InventoryCode = $"T-{id}", AssetTypeId = 1, AssetStatusId = statusId,
+            AssetId = id, InventoryCode = $"T-{id}", ModelId = TestModels.Generic(context), AssetStatusId = statusId,
             CurrentLocationId = locationId, CreatedAt = now, UpdatedAt = now, Version = 1
         };
     }

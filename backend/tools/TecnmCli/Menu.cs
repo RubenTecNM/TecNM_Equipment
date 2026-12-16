@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using TecnmCli.Backups;
 using TecnmCli.Tui;
 
 namespace TecnmCli;
@@ -11,7 +12,7 @@ namespace TecnmCli;
 internal static class Menu
 {
     /// <summary>Cómo terminó una opción: Done = solo se vio o se canceló antes de empezar (no hay resultado que anunciar).</summary>
-    private enum Outcome { Back, Done, Ok, Failed }
+    internal enum Outcome { Back, Done, Ok, Failed }
 
     // Las teclas de siempre: quien ya usaba el menú no tiene que aprender nada.
     internal static readonly MenuItem[] Main =
@@ -20,12 +21,12 @@ internal static class Menu
         new("2", "Detener", "Servicio", "stop", "Apaga el sistema. Los datos se conservan, pero nadie podrá entrar.", Danger: true),
         new("3", "Reiniciar", "Servicio", "restart", "Apaga y enciende. El sistema deja de responder unos segundos.", Danger: true),
         new("4", "Estado y logs", "Servicio", "status   ·   tecnm logs", "Logs en vivo de la API y la web, y el estado de cada contenedor."),
-        new("6", "Respaldar ahora", "Respaldos", "backup", "Guarda la base de datos y los documentos en database/backups/."),
-        new("7", "Restaurar respaldo", "Respaldos", "restore --backup <fecha> --yes", "Reemplaza TODOS los datos por los de un respaldo. Antes saca uno de seguridad.", Danger: true),
-        new("P", "Programar respaldo diario", "Respaldos", "schedule-backup", "Un respaldo automático cada día a las 02:00."),
+        new("6", "Respaldar ahora", "Respaldos", "backup", "Punto de recuperación (base de datos y documentos) en el destino principal, copia al segundo y limpieza."),
+        new("7", "Restaurar respaldo", "Respaldos", "restore --backup <punto> --yes", "Reemplaza TODOS los datos por los de un punto. Antes saca uno de seguridad.", Danger: true),
+        new("P", "Panel de respaldos", "Respaldos", "backup plan [show|set …]", "Horarios, retención, destinos y recursos; historial, verificación, prueba de restauración y avisos."),
         new("9", "Instalar por primera vez", "Instalación", "install --host <ip>", "Crea la configuración, el certificado y los contenedores."),
         new("5", "Actualizar versión", "Instalación", "update --yes", "Respalda, reconstruye con el código de esta carpeta y reinicia.", Danger: true),
-        new("8", "Administradores y dominios de correo", "Instalación", "admin [--admin-emails A,B] [--domains D]", "Quién entra como administrador y qué correos se aceptan."),
+        new("8", "Administradores y dominios de correo", "Instalación", "admin [--admin-emails A,B] [--domains D] | admin password", "Quién entra como administrador, qué correos se aceptan y la contraseña de respaldo."),
         new("O", "Configuración de puertos", "Instalación", "ports | ports set --web N --api N --db N --yes", "Puertos de la web, la API y la base de datos."),
         new("C", "Certificado HTTPS", "Instalación", "cert status | cert trust | cert renew --yes | cert help", "Vigencia, renovación y cómo confiar en él."),
         new("I", "Asistente IA", "Instalación", "ai status | ai install | ai test | ai disable", "Tecsito: proveedores, claves y prueba."),
@@ -117,9 +118,12 @@ internal static class Menu
                 return Ui.Confirm("El sistema deja de responder mientras reinicia. ¿Continuar?", danger: true) ? Result(d.Restart()) : Outcome.Back;
             case "4": return Logs(d);
             case "5":
+                if (d.ActivityNote() is { } activity) Ui.Info(activity);
                 return Ui.Confirm($"Se respalda, se reconstruyen las imágenes con {d.PendingCommit() ?? "el código actual"} y se reinicia. ¿Continuar?", danger: true)
                     ? Result(d.Update()) : Outcome.Back;
-            case "6": return Result(d.Backup());
+            case "6":
+                Ui.Title("Respaldo");
+                return Result(new BackupRunner(d, d.LoadBackupPlan()).RunManual(force: true) == ExitCodes.Ok);
             case "7": return Restore(d);
             case "8": return Admins(d);
             case "9":
@@ -132,7 +136,9 @@ internal static class Menu
             case "E": return AdminPanelGate(d) ? Result(d.OpenAsLocalAdmin()) : Outcome.Done;
             case "C": return Certificate(d);
             case "O": return Ports(d);
-            case "P": return Result(d.ScheduleBackup());
+            case "P":
+                BackupPanel.Run(d);
+                return Outcome.Back;
             case "S": return SandboxMenu(d);
             case "I": return Ai(d);
             case "T": return d.Tecsito() ? Outcome.Back : Outcome.Failed;
@@ -188,11 +194,11 @@ internal static class Menu
         return Result(d.Install(null));
     }
 
-    private static Outcome Restore(Deployment d)
+    internal static Outcome Restore(Deployment d)
     {
         var backups = d.Backups();
-        if (backups.Count == 0) return Show(() => Ui.Warn("No hay respaldos en database/backups/."));
-        if (BackupDashboard.Choose(backups, d.BackupScheduled()) is not { } chosen) return Outcome.Back;
+        if (backups.Count == 0) return Show(() => Ui.Warn("No hay respaldos: toma uno con la opción 6 o revisa los destinos (opción P)."));
+        if (BackupDashboard.Choose(backups, d.BackupScheduled(), d.ReadBackupPlan().Retencion, d.BackupWarnings()) is not { } chosen) return Outcome.Back;
 
         Ui.Warn($"Se reemplazarán TODOS los datos actuales por los del respaldo {BackupDashboard.Date(chosen)}.");
         return Ui.Ask("Escribe RESTAURAR para confirmar") == "RESTAURAR" ? Result(d.Restore(chosen)) : Show(() => Ui.Warn("Cancelado."));
@@ -200,11 +206,34 @@ internal static class Menu
 
     private static Outcome Admins(Deployment d)
     {
-        d.ShowAccess();
-        if (!Ui.Confirm("¿Cambiarlos?")) return Outcome.Back;
-        var emails = Ui.Ask("Correos de los administradores (separados por comas; vacío = no cambiar)");
-        var domains = Ui.Ask("Dominios de correo permitidos (separados por comas; vacío = no cambiar)");
-        return Result(d.SetAccess(emails.Length == 0 ? null : emails, domains.Length == 0 ? null : domains));
+        MenuItem[] items =
+        [
+            new("1", "Cambiar correos y dominios", "LoginControl", "admin --admin-emails A,B --domains D"),
+            new("2", "Crear o cambiar la contraseña", "Administrador local", "admin password", "Para entrar si LoginControl no está conectado o no responde."),
+            new("3", "Quitar la contraseña", "Administrador local", "admin password remove --yes", Danger: true),
+            new("0", "Regresar", " "),
+        ];
+        // El menú ocupa toda la pantalla: lo que hay configurado va dentro de él.
+        var (admins, domainsNow) = d.ShowAccess();
+        Note[] info =
+        [
+            new(admins.Length == 0 ? "Sin correos de administrador" : $"Administradores: {string.Join(", ", admins)}", admins.Length == 0 ? Tone.Warning : Tone.Text),
+            new(domainsNow.Length == 0 ? "Sin dominios de correo" : $"Dominios: {string.Join(", ", domainsNow)}", domainsNow.Length == 0 ? Tone.Warning : Tone.Text),
+        ];
+        switch (Ui.Choose("Administradores", items, info))
+        {
+            case "1":
+                var emails = Ui.Ask("Correos de los administradores (separados por comas; vacío = no cambiar)");
+                var domains = Ui.Ask("Dominios de correo permitidos (separados por comas; vacío = no cambiar)");
+                return emails.Length + domains.Length == 0 ? Outcome.Back
+                    : Result(d.SetAccess(emails.Length == 0 ? null : emails, domains.Length == 0 ? null : domains));
+            case "2":
+                if (Commands.AskLocalPassword() is { } password) return Result(d.SetLocalPassword(password));
+                Ui.Error("No coinciden; no se cambió nada.");
+                return Outcome.Failed;
+            case "3": return Ui.Confirm("¿Quitarla? Sin LoginControl solo se entrará desde el servidor (opción E).") ? Result(d.SetLocalPassword(null)) : Outcome.Done;
+            default: return Outcome.Back;
+        }
     }
 
     /// <summary>

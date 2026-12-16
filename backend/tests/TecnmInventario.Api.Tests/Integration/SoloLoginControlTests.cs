@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TecnmInventario.Api.Common.Security;
 
 namespace TecnmInventario.Api.Tests.Integration;
 
@@ -28,6 +30,21 @@ public sealed class SoloLoginControlTests : MaintenanceTestBase
 
         // Y el ADMIN sí lista usuarios.
         Assert.Equal(HttpStatusCode.OK, (await env.SendAsync(HttpMethod.Get, "/api/users")).StatusCode);
+    }
+
+    // En Docker Desktop toda la escuela llega con la misma IP: el límite de altas es por persona, no por IP.
+    [DockerFact]
+    public async Task LimiteDeTickets_EsPorPersona_NoPorIp()
+    {
+        await using var env = await CreateEnvAsync(s => s.PostConfigure<RateLimitingOptions>(o => o.TicketCreatePermitLimit = 1));
+        var (ana, _) = await env.CreateUserAsync("slc_ana", "USUARIO_GENERAL");
+        var (luis, _) = await env.CreateUserAsync("slc_luis", "USUARIO_GENERAL");
+        var categoryId = await env.Db.ScalarAsync<long>("SELECT ticket_category_id FROM inventario.ticket_categories ORDER BY 1 LIMIT 1");
+        Task<HttpResponseMessage> Create(string title, string token) => env.PostAsync("/api/tickets", new { categoryId, title }, token);
+
+        Assert.Equal(HttpStatusCode.Created, (await Create("Sin red", ana)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Create("Sin proyector", ana)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Create("Sin audio", luis)).StatusCode);
     }
 
     [DockerFact]

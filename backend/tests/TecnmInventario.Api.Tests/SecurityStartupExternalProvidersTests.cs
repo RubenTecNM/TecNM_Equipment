@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using TecnmInventario.Api.Common.Security;
 
@@ -47,9 +48,12 @@ public class DevLoginsProvidersTests
             AdminEmails = ["admin@test.local"],
             LoginControl = { DevStub = devStub, DevAdminEmail = "admin@test.local", DevUserEmail = "usuario@test.local" },
         };
+        await using var context = new TecnmInventario.Api.Data.TecnmInventarioDbContext(
+            new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<TecnmInventario.Api.Data.TecnmInventarioDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         var service = new TecnmInventario.Api.Modules.Auth.AuthService(
-            null!, null!, null!, null!, null!, Microsoft.Extensions.Options.Options.Create(options), null!, null!, null!, new Env(environment), null!,
-            TestRunners.NoValidators, TestRunners.Inline);
+            context, null!, null!, null!, null!, Microsoft.Extensions.Options.Options.Create(options), null!, null!, null!, new Env(environment), null!,
+            TestRunners.NoValidators, TestRunners.Inline, null!);
         return await service.GetProvidersAsync(new TecnmInventario.Api.Modules.Auth.GetProvidersQuery(), default);
     }
 

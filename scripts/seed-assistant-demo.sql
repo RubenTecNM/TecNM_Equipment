@@ -29,4 +29,4 @@ FROM (VALUES
 ) AS v(manufacturer, asset_type, model_name)
 JOIN manufacturers m ON m.name = v.manufacturer
 JOIN asset_types t ON t.code = v.asset_type
-ON CONFLICT (manufacturer_id, model_name) DO NOTHING;
+ON CONFLICT (manufacturer_id, asset_type_id, model_name) DO NOTHING;

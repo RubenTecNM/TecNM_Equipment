@@ -3,7 +3,7 @@ import UiBasePage from '../../../shared/components/UiBasePage.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ApiError } from '../../../shared/api/http'
 import UiLoading from '../../../shared/components/UiLoading.vue'
-import { formatDateTime } from '../../../shared/utils/format'
+import { formatDateTime, formatNumber } from '../../../shared/utils/format'
 import { ticketNumber } from '../../tickets'
 import { dashboardApi } from '../api'
 import { niceScale } from '../history'
@@ -60,14 +60,14 @@ const kpis = computed<Kpi[]>(() => {
   const s = summary.value
   if (!o || !s) return []
   return [
-    { label: 'Tickets abiertos', value: String(o.openTickets) },
-    { label: 'Sin asignar', value: String(o.unassignedTickets), alert: o.unassignedTickets > 0 },
-    { label: 'Creados hoy', value: String(o.createdToday), hint: `${o.createdThisWeek} esta semana` },
+    { label: 'Tickets abiertos', value: formatNumber(o.openTickets) },
+    { label: 'Sin asignar', value: formatNumber(o.unassignedTickets), alert: o.unassignedTickets > 0 },
+    { label: 'Creados hoy', value: formatNumber(o.createdToday), hint: `${formatNumber(o.createdThisWeek)} esta semana` },
     { label: 'Resolución promedio', value: formatHours(o.avgResolutionHours), hint: `últimos ${o.trendDays} días` },
-    { label: 'Activos en servicio', value: String(s.totalAssets) },
-    { label: 'En mantenimiento', value: String(count('EN_MANTENIMIENTO')) },
-    { label: 'Con falla o de baja', value: String(count('CON_FALLA') + count('DADO_DE_BAJA')), hint: `${count('CON_FALLA')} con falla, ${count('DADO_DE_BAJA')} de baja` },
-    { label: 'Garantías por vencer', value: String(o.warrantiesExpiring), hint: `en ${o.warrantyDays} días`, alert: o.warrantiesExpiring > 0 },
+    { label: 'Activos en servicio', value: formatNumber(s.totalAssets) },
+    { label: 'En mantenimiento', value: formatNumber(count('EN_MANTENIMIENTO')) },
+    { label: 'Con falla o de baja', value: formatNumber(count('CON_FALLA') + count('DADO_DE_BAJA')), hint: `${formatNumber(count('CON_FALLA'))} con falla, ${formatNumber(count('DADO_DE_BAJA'))} de baja` },
+    { label: 'Garantías por vencer', value: formatNumber(o.warrantiesExpiring), hint: `en ${o.warrantyDays} días`, alert: o.warrantiesExpiring > 0 },
   ]
 })
 
@@ -156,8 +156,8 @@ const stamp = computed(() => (updatedAt.value ? timeAgo(updatedAt.value, now.val
             <figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <span class="font-medium text-foreground">Creados y cerrados por día</span>
               <span class="flex items-center gap-4 text-sm text-muted-foreground">
-                <span class="flex items-center gap-2"><span class="h-0.5 w-4 bg-accent" aria-hidden="true" />Creados <span class="tabular-nums text-foreground">{{ trend.totals.created }}</span></span>
-                <span class="flex items-center gap-2"><span class="h-0.5 w-4 bg-success" aria-hidden="true" />Cerrados <span class="tabular-nums text-foreground">{{ trend.totals.closed }}</span></span>
+                <span class="flex items-center gap-2"><span class="h-0.5 w-4 bg-accent" aria-hidden="true" />Creados <span class="tabular-nums text-foreground">{{ formatNumber(trend.totals.created) }}</span></span>
+                <span class="flex items-center gap-2"><span class="h-0.5 w-4 bg-success" aria-hidden="true" />Cerrados <span class="tabular-nums text-foreground">{{ formatNumber(trend.totals.closed) }}</span></span>
               </span>
             </figcaption>
             <svg :viewBox="`0 0 ${W} ${H}`" class="mt-3 block h-auto w-full" role="img" :aria-label="trendAlt">
@@ -181,7 +181,7 @@ const stamp = computed(() => (updatedAt.value ? timeAgo(updatedAt.value, now.val
                 <li v-for="i in g.items" :key="i.code" class="grid grid-cols-[7.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-sm">
                   <span class="truncate text-secondary">{{ i.name }}</span>
                   <span class="h-2 rounded-full bg-muted" aria-hidden="true"><span :class="['block h-2 rounded-full', g.fill?.[i.code] ?? 'bg-accent']" :style="{ width: `${barPercent(i.count, maxOf(g.items))}%` }" /></span>
-                  <span class="text-right font-mono tabular-nums text-foreground">{{ i.count }}</span>
+                  <span class="text-right font-mono tabular-nums text-foreground">{{ formatNumber(i.count) }}</span>
                 </li>
               </ul>
             </section>
@@ -215,7 +215,7 @@ const stamp = computed(() => (updatedAt.value ? timeAgo(updatedAt.value, now.val
               <li v-for="i in g.items" :key="i.code" class="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm">
                 <span class="truncate text-secondary" :title="i.name">{{ i.name }}</span>
                 <span class="h-2 rounded-full bg-muted" aria-hidden="true"><span :class="['block h-2 rounded-full', g.fill?.[i.code] ?? 'bg-accent']" :style="{ width: `${barPercent(i.count, maxOf(g.items))}%` }" /></span>
-                <span class="text-right font-mono tabular-nums text-foreground">{{ i.count }}</span>
+                <span class="text-right font-mono tabular-nums text-foreground">{{ formatNumber(i.count) }}</span>
               </li>
             </ul>
           </section>

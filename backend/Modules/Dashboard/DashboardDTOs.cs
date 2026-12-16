@@ -51,6 +51,7 @@ public sealed record CountItem(string Code, string Name, int Count);
 /// <param name="AssetsByStatus">Todos los estados, incluido DADO_DE_BAJA.</param>
 /// <param name="AssetsByType">Solo activos en servicio.</param>
 /// <param name="AssetsByLocation">Las 10 ubicaciones con más activos en servicio.</param>
+/// <param name="CustodyVouchersPending">Vales de resguardo sin firmar.</param>
 /// <param name="WindowDays">Ventana de "por vencer" para preventivos y licencias.</param>
 public sealed record GetDashboardSummaryResponse(
     int TotalAssets,
@@ -62,5 +63,6 @@ public sealed record GetDashboardSummaryResponse(
     IReadOnlyList<CountItem> AssetsByLocation,
     int LicensesExpired,
     int LicensesExpiringSoon,
+    int CustodyVouchersPending,
     int WindowDays,
     DateTime GeneratedAt);

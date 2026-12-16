@@ -19,7 +19,8 @@ INSERT INTO permissions (code, name, description) VALUES
   ('incidents.resolve',  'Diagnosticar/resolver incidentes', 'Atender y cerrar incidentes'),
   ('maintenance.manage', 'Administrar mantenimientos',       'Registrar y programar mantenimientos'),
   ('reports.view',       'Ver/exportar reportes',            'Acceso a reportes exportables'),
-  ('dashboard.view',     'Ver dashboard',                    'Acceso al dashboard de métricas')
+  ('dashboard.view',     'Ver dashboard',                    'Acceso al dashboard de métricas'),
+  ('notifications.use',  'Usar notificaciones',              'Ver y marcar sus propias notificaciones')
 ON CONFLICT (code) DO NOTHING;
 
 -- ADMIN: todos los permisos

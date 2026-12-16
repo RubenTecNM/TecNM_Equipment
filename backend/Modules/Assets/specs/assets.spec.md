@@ -13,6 +13,10 @@ Ficha técnica de cada equipo físico inventariable, máquina de estados de cicl
 | `GET` | `/api/assets/mine` | sesión (sin permiso especial) | "Mis equipos": asignaciones vigentes del usuario que pregunta, con sus propios tickets de cada equipo (máx. 5) |
 | `POST` | `/api/assets` | `assets.create` | Crea activo |
 | `PUT` | `/api/assets/{assetId}` | `assets.update` | Edita ficha (fabricante, modelo, ubicación, serie, hostname, notas) |
+
+3FN: el equipo solo guarda `model_id` (obligatorio); tipo y fabricante salen del modelo. `AssetModelResolver`
+rechaza (400) un modelo de otro tipo o de otro fabricante, y sin modelo usa el "Genérico" del tipo y fabricante
+(lo crea y lo audita la primera vez). El tipo no se cambia al editar.
 | `PUT` | `/api/assets/{assetId}/status` | `assets.update` | Transición de estado (máquina de estados) |
 | `GET` | `/api/assets/{assetId}/warranties` | `assets.view` | Garantías del activo |
 | `POST` | `/api/assets/{assetId}/movements` | `assets.move` | Registra movimiento de ubicación (actualiza `current_location_id`). Requiere `expectedVersion` (query) con la versión del activo que el cliente vio; `409` si no coincide. Devuelve `assetVersion` (versión nueva del activo) |

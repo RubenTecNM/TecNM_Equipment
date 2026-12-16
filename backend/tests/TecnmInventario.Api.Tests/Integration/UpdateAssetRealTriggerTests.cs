@@ -75,7 +75,7 @@ public sealed class UpdateAssetRealTriggerTests : PostgresTestBase
         var asset = new Asset
         {
             InventoryCode = inventoryCode,
-            AssetTypeId = 1,
+            ModelId = TestModels.Generic(context),
             AssetStatusId = 1,
             SerialNumber = serial,
             Hostname = hostname,

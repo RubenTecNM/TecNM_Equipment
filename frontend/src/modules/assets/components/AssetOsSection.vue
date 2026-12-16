@@ -77,7 +77,10 @@ const field = 'min-h-[44px] w-full rounded-md border border-border bg-background
       <h2 id="sistema-operativo" class="font-display text-base font-semibold text-foreground">Sistema operativo</h2>
       <UiButton v-if="!disposed" @click="openForm">{{ current ? 'Registrar cambio' : 'Registrar sistema operativo' }}</UiButton>
     </div>
-    <p v-if="listError" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ listError }}</p>
+    <div v-if="listError" role="alert" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+      <span>{{ listError }}</span>
+      <UiButton @click="load">Reintentar</UiButton>
+    </div>
     <UiLoading v-if="!items && !listError">Cargando sistema operativo…</UiLoading>
     <template v-else-if="items">
       <p v-if="!current" class="text-sm text-muted-foreground">Sin sistema operativo registrado.</p>

@@ -25,10 +25,7 @@ public class AuditB2Tests
                 AcquiredAt: new DateOnly(2026, 1, 15),
                 Subtotal: 1000m,
                 TaxAmount: 160m,
-                TotalAmount: 1160m,
                 CurrencyCode: "mxn",
-                WarrantyStart: null,
-                WarrantyEnd: null,
                 Notes: "compra B2",
                 Assets: new[]
                 {

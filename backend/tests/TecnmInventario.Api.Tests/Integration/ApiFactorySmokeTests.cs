@@ -15,8 +15,8 @@ public sealed class ApiFactorySmokeTests
         await using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/auth/providers");
+        var response = await client.GetAsync("/api/auth/me");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

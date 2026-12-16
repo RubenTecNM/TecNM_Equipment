@@ -38,8 +38,6 @@ export interface AcquisitionSummary {
 export interface AcquisitionDetail extends Omit<AcquisitionSummary, 'assetCount'> {
   subtotal: number | null
   taxAmount: number | null
-  warrantyStart: string | null
-  warrantyEnd: string | null
   notes: string | null
   assets: { assetId: number; inventoryCode: string; unitCost: number | null }[]
 }
@@ -51,10 +49,7 @@ export interface AcquisitionInput {
   acquiredAt: string | null
   subtotal: number | null
   taxAmount: number | null
-  totalAmount: number | null
   currencyCode: string
-  warrantyStart: string | null
-  warrantyEnd: string | null
   notes: string | null
   assets: { assetId: number; unitCost: number | null }[]
 }

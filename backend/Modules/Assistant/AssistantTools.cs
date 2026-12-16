@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using TecnmInventario.Api.Common.Ai;
 using TecnmInventario.Api.Common.Domain;
 using TecnmInventario.Api.Modules.Assets;
@@ -7,6 +8,7 @@ using TecnmInventario.Api.Modules.History;
 using TecnmInventario.Api.Modules.Incidents;
 using TecnmInventario.Api.Modules.Maintenance;
 using TecnmInventario.Api.Modules.Tickets;
+using TecnmInventario.Api.Modules.Users;
 using static TecnmInventario.Api.Modules.Assistant.ToolSchema;
 
 namespace TecnmInventario.Api.Modules.Assistant;
@@ -334,10 +336,10 @@ public sealed class InventorySummaryTool : IAssistantTool
 public sealed class MyAssetsTool : IAssistantTool
 {
     public string Name => "mis_equipos";
-    public string Summary => "Los equipos asignados a quien pregunta (mi computadora, mi monitor), su estado y sus tickets con el técnico que los atiende.";
+    public string Summary => "Cómo van los tickets de los equipos asignados a quien pregunta (mi computadora, mi monitor) y el técnico que los atiende; la lista de sus equipos ya está en la sesión.";
     public string Source => "GetMyAssetsQuery + GetTicketsQuery";
     public string? Permission => null;
-    public string Description => "Los equipos asignados al usuario que pregunta (\"mi laptop\", \"mi equipo\", \"qué equipo tengo\"), con su estado y los tickets ligados a cada equipo con su técnico asignado. No hay fecha estimada de entrega registrada.";
+    public string Description => "Los tickets ligados a cada equipo asignado al usuario que pregunta, con su técnico asignado (\"¿cómo va lo de mi laptop?\"). Qué equipos tiene ya está en «Tu sesión»: no la uses solo para eso. No hay fecha estimada de entrega registrada.";
 
     public JsonObject Parameters(AiCatalog catalog) => Object();
 
@@ -379,7 +381,7 @@ public sealed class ProposeTicketTool : IAssistantTool
     public string Source => "GetMyAssetsQuery (borrador; lo crea POST /api/tickets al confirmar)";
     public ToolKind Kind => ToolKind.Borrador;
     public string? Permission => "assistant.tickets.propose";
-    public string Description => "Prepara un borrador de ticket de ayuda cuando el usuario pide abrir, levantar o reportar un problema (\"no prende mi laptop\", \"ábreme un ticket\"). No crea nada: el usuario lo revisa y confirma en una tarjeta. Si habla de su equipo y no sabes el código, usa antes mis_equipos. Para consultar tickets que ya existen usa buscar_tickets.";
+    public string Description => "Prepara un borrador de ticket de ayuda cuando el usuario pide abrir, levantar o reportar un problema (\"no prende mi laptop\", \"ábreme un ticket\"). No crea nada: el usuario lo revisa y confirma en una tarjeta. Los equipos del usuario están en «Tu sesión»: usa su código (si tiene uno solo y no dijo otro, se liga ese). Para consultar tickets que ya existen usa buscar_tickets.";
 
     public JsonObject Parameters(AiCatalog catalog) => Object(
         ("categoria", OneOf((catalog.TicketCategories ?? []).Select(c => c.Code),
@@ -402,16 +404,35 @@ public sealed class ProposeTicketTool : IAssistantTool
 
         long? assetId = null;
         var equipo = args.Str("equipo");
-        if (equipo is not null)
+        // Sin equipo y con uno solo asignado (dato de la sesión): es ese; no se le pregunta.
+        if (equipo is null && ctx.Session.OnlyAsset is { } only)
+            (assetId, equipo) = (only.AssetId, only.Code);
+        else if (equipo is not null)
         {
             if (ctx.Can("assets.view")) assetId = ctx.AssetId(equipo);
             else
             {
-                // Sin inventario completo solo puede ligar sus equipos (POST /api/tickets lo vuelve a revisar).
-                var mine = await ctx.Service<AssetsService>().GetMyAssetsAsync(new GetMyAssetsQuery(), ct);
-                assetId = mine.FirstOrDefault(a => string.Equals(a.InventoryCode, equipo, StringComparison.OrdinalIgnoreCase))?.AssetId
-                    ?? throw new ToolArgumentException($"«{equipo}» no es uno de los equipos asignados al usuario; consulta mis_equipos.");
+                // Sin inventario completo solo puede ligar sus equipos (POST /api/tickets lo vuelve a revisar). La sesión ya
+                // los trae; si tiene más de los que caben en ella, se consultan.
+                var mine = ctx.Session.TotalAssets <= ctx.Session.Assets.Count
+                    ? ctx.Session.Assets.Select(a => (a.AssetId, a.Code))
+                    : (await ctx.Service<AssetsService>().GetMyAssetsAsync(new GetMyAssetsQuery(), ct)).Select(a => (a.AssetId, Code: a.InventoryCode));
+                assetId = mine.FirstOrDefault(a => string.Equals(a.Code, equipo, StringComparison.OrdinalIgnoreCase)) is { AssetId: > 0 } hit
+                    ? hit.AssetId
+                    : throw new ToolArgumentException($"«{equipo}» no es uno de los equipos asignados al usuario (están en «Tu sesión»).");
             }
+        }
+
+        // Mismo freno que POST /api/tickets: si ya hay uno abierto sobre esto, se ofrece ese en vez de otro borrador.
+        var duplicate = await TicketGuard.FindDuplicateAsync(
+            ctx.Db, ctx.UserId, category.Id, assetId, title, ct);
+        if (duplicate is not null)
+        {
+            return new ToolResult($"Ya existe el ticket {TicketMail.Number(duplicate.TicketId)} abierto sobre esto", new JsonObject
+            {
+                ["ticket_existente"] = new JsonObject { ["ticket_id"] = duplicate.TicketId, ["titulo"] = duplicate.Title },
+                ["aviso"] = $"No se preparó borrador: el usuario ya tiene abierto el ticket {TicketMail.Number(duplicate.TicketId)}. Dile que lo siga ahí y que puede agregar un comentario.",
+            });
         }
 
         return new ToolResult($"Borrador de ticket «{title}» (aún sin crear)", new JsonObject
@@ -567,6 +588,57 @@ public sealed class WorkloadTool : IAssistantTool
             ["tickets_sin_asignar"] = w.UnassignedOpenTickets,
             ["incidentes_sin_asignar"] = w.UnassignedOpenIncidents,
         });
+    }
+}
+
+public sealed class SearchUsersTool : IAssistantTool
+{
+    private static readonly string[] Roles = ["ADMIN", "TECNICO", "USUARIO_GENERAL"];
+
+    public string Name => "buscar_usuarios";
+    public string Summary => "Personas del sistema: quién es técnico o administrador, cuántas cuentas hay por rol y quién puede atender tickets.";
+    public string Source => "GetUsersQuery + app_users (conteo por rol)";
+    public string? Permission => "users.view";
+    public string Description => "Consulta las cuentas activas del sistema por nombre, usuario o rol (ADMIN, TECNICO, USUARIO_GENERAL): «¿quién es técnico?», «¿cuántos administradores hay?», «¿quién puede atender tickets?». Devuelve el total por rol y hasta 15 personas. No muestra correos ni datos personales, y no crea cuentas ni cambia roles: eso se hace en la pantalla Usuarios.";
+
+    public JsonObject Parameters(AiCatalog catalog) => Object(
+        ("texto", Text("nombre, apellido o usuario (parcial), ej. Ana, admin")),
+        ("rol", OneOf(Roles, "ADMIN = administrador; TECNICO = atiende tickets, incidentes y mantenimientos; USUARIO_GENERAL = alumnado y docentes")));
+
+    public async Task<ToolResult> ExecuteAsync(ToolArgs args, ToolContext ctx, CancellationToken ct)
+    {
+        var text = args.Str("texto");
+        var role = args.Enum("rol", Roles);
+        var users = await ctx.Service<UsersService>().GetUsersAsync(
+            new GetUsersQuery(text, role is null ? null : [role]), ct);
+
+        // Conteo por rol sin el tope de 50 del selector (solo lectura, sin lógica de negocio).
+        var counts = await ctx.Db.AppUsers.AsNoTracking()
+            .Where(u => !u.IsDeleted && u.Status == "activo")
+            .GroupBy(u => u.Role.Code)
+            .Select(g => new { Role = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var byRole = new JsonObject();
+        foreach (var c in counts.OrderBy(c => c.Role)) byRole[c.Role] = c.Count;
+        var total = counts.Sum(c => c.Count);
+        var limit = Math.Min(users.Count, ToolLimits.Rows);
+
+        return new ToolResult(
+            $"Usuarios activos → {total} en total" + (role is null ? "" : $", filtro {role}") + $" · {users.Count} coincidencias",
+            new JsonObject
+            {
+                ["total_activos"] = total,
+                ["por_rol"] = byRole,
+                ["coincidencias"] = users.Count,
+                ["mostrados"] = limit,
+                ["personas"] = new JsonArray(users.Take(limit).Select(u => (JsonNode)new JsonObject
+                {
+                    ["usuario"] = u.Username,
+                    ["nombre"] = $"{u.FirstName} {u.LastName}".Trim(),
+                    ["rol"] = u.RoleCode,
+                }).ToArray()),
+            });
     }
 }
 

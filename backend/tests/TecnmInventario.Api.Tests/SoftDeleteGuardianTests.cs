@@ -162,6 +162,10 @@ public sealed class SoftDeleteGuardianTests
             "InventoryRecord.AssetId -> Asset",
             "MaintenanceRecord.AssetId -> Asset",
             "NetworkInterface.AssetId -> Asset",
+            // Notification.UserId -> AppUser: ninguna consulta navega User (se filtra por
+            // la columna user_id), así que no hay INNER JOIN que oculte avisos; una cuenta
+            // borrada ni inicia sesión ni es destinataria (NotificationRecipients).
+            "Notification.UserId -> AppUser",
             // RefreshToken.UserId -> AppUser: navegada por
             // RefreshSessionHandler.cs:46-51 (Include(t.User)), protegida con
             // IgnoreQueryFilters(["SoftDelete"]) añadido en H4 (fase 4d.2).

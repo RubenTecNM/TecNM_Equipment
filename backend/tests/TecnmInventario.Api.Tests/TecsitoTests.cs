@@ -108,6 +108,97 @@ public class TecsitoTests
         Assert.Empty(db.Tickets);
     }
 
+    [Fact]
+    public async Task Proponer_ticket_con_uno_abierto_igual_ofrece_ese_y_no_arma_borrador()
+    {
+        var db = TestDb.Create();
+        var now = DateTime.UtcNow;
+        db.TicketCategories.Add(new TicketCategory { TicketCategoryId = 1, Code = "RED", Name = "Red", CreatedAt = now, UpdatedAt = now, Version = 1 });
+        db.Tickets.Add(new Ticket { TicketId = 7, RequesterId = 3, TicketCategoryId = 1, IncidentPriorityId = 1, Status = Common.Domain.TicketStatusCodes.EnAtencion, Title = "Sin internet", CreatedAt = now, UpdatedAt = now, Version = 1 });
+        db.SaveChanges();
+        var catalog = await AiCatalog.LoadAsync(db, CancellationToken.None);
+        var ctx = new ToolContext(null!, db, catalog, now, new HashSet<string>(), userId: 3);
+
+        var result = await new ProposeTicketTool().ExecuteAsync(
+            new ToolArgs(new JsonObject { ["categoria"] = "RED", ["titulo"] = "sin internet" }), ctx, CancellationToken.None);
+
+        Assert.Null(result.Data["borrador"]);
+        Assert.Equal(7, (long)result.Data["ticket_existente"]!["ticket_id"]!);
+    }
+
+    private static readonly SessionAsset Laptop = new(41, "ZZ-S-01", "Laptop", "Dell", "Latitude", "ASIGNADO", "Lab 1");
+    private static readonly SessionAsset Monitor = new(42, "ZZ-S-02", "Monitor", "LG", null, "ASIGNADO", null);
+
+    private static async Task<ToolContext> SessionContextAsync(params SessionAsset[] assets)
+    {
+        var db = TestDb.Create();
+        var now = DateTime.UtcNow;
+        db.TicketCategories.Add(new TicketCategory { TicketCategoryId = 1, Code = "HW", Name = "Hardware", CreatedAt = now, UpdatedAt = now, Version = 1 });
+        db.SaveChanges();
+        var catalog = await AiCatalog.LoadAsync(db, CancellationToken.None);
+        // Services nulos: si la herramienta consultara la BD de equipos en vez de la sesión, explotaría.
+        return new ToolContext(null!, db, catalog, now, new HashSet<string>(), userId: 3,
+            session: new AssistantSession("Ana", "USUARIO_GENERAL", assets, assets.Length));
+    }
+
+    [Fact]
+    public async Task Proponer_ticket_sin_equipo_y_con_uno_solo_en_la_sesion_lo_liga_sin_preguntar()
+    {
+        var ctx = await SessionContextAsync(Laptop);
+        var result = await new ProposeTicketTool().ExecuteAsync(
+            new ToolArgs(new JsonObject { ["categoria"] = "HW", ["titulo"] = "No prende" }), ctx, CancellationToken.None);
+        Assert.Equal(41, (long)result.Data["borrador"]!["activo_id"]!);
+        Assert.Equal("ZZ-S-01", (string)result.Data["borrador"]!["equipo"]!);
+    }
+
+    [Fact]
+    public async Task Proponer_ticket_con_varios_equipos_y_sin_decir_cual_no_adivina()
+    {
+        var ctx = await SessionContextAsync(Laptop, Monitor);
+        var result = await new ProposeTicketTool().ExecuteAsync(
+            new ToolArgs(new JsonObject { ["categoria"] = "HW", ["titulo"] = "No prende" }), ctx, CancellationToken.None);
+        Assert.Null(result.Data["borrador"]!["activo_id"]);
+    }
+
+    [Fact]
+    public async Task Proponer_ticket_sin_inventario_completo_liga_su_equipo_desde_la_sesion_y_rechaza_uno_ajeno()
+    {
+        var ctx = await SessionContextAsync(Laptop, Monitor);
+        var result = await new ProposeTicketTool().ExecuteAsync(
+            new ToolArgs(new JsonObject { ["categoria"] = "HW", ["titulo"] = "Parpadea", ["equipo"] = "zz-s-02" }), ctx, CancellationToken.None);
+        Assert.Equal(42, (long)result.Data["borrador"]!["activo_id"]!);
+        await Assert.ThrowsAsync<ToolArgumentException>(() => new ProposeTicketTool().ExecuteAsync(
+            new ToolArgs(new JsonObject { ["categoria"] = "HW", ["titulo"] = "x", ["equipo"] = "ZZ-AJENO" }), ctx, CancellationToken.None));
+    }
+
+    [Fact]
+    public void Sesion_en_el_prompt_trae_quien_rol_y_equipos_sin_correo_ni_serie()
+    {
+        var session = new AssistantSession("Ana", "USUARIO_GENERAL", [Laptop], 1);
+        var prompt = session.Prompt();
+        Assert.Contains("Ana, rol USUARIO_GENERAL", prompt);
+        Assert.Contains("ZZ-S-01: Laptop Dell Latitude, estado ASIGNADO, en Lab 1", prompt);
+        Assert.DoesNotContain("@", prompt);
+        Assert.Contains("ninguno", new AssistantSession("Ana", "USUARIO_GENERAL", [], 0).Prompt());
+        Assert.Contains("primeros 1", new AssistantSession("Ana", "ADMIN", [Laptop], 30).Prompt());
+        Assert.Null(new AssistantSession("Ana", "ADMIN", [Laptop], 30).OnlyAsset);
+
+        var router = AssistantRouter.SystemPrompt("USUARIO_GENERAL", [], [], session);
+        Assert.Contains("Nunca uses aclarar para preguntar quién es el usuario", router);
+        Assert.Contains("tiene 1 equipo(s) asignado(s): ZZ-S-01", router);
+    }
+
+    [Fact]
+    public void Respuesta_con_un_equipo_de_la_sesion_muestra_la_sesion_como_evidencia()
+    {
+        var session = new AssistantSession("Ana", "USUARIO_GENERAL", [Laptop, Monitor], 2);
+        var step = session.Evidence("Tienes asignada la laptop zz-s-01 y un monitor.");
+        Assert.NotNull(step);
+        Assert.Equal("sesion", step.Tool);
+        Assert.Equal(2, step.Data!["equipos"]!.AsArray().Count);
+        Assert.Null(session.Evidence("Hola, soy Tecsito."));
+    }
+
     private static AssistantService NewService(TecnmInventario.Api.Data.TecnmInventarioDbContext db, ICurrentUserService me, IRolePermissionService perms) =>
         new(null!, null!, null!, me, null!, NullLogger<AssistantService>.Instance, db, perms, Options.Create(new AiOptions()), TestRunners.NoValidators);
 

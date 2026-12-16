@@ -88,8 +88,8 @@ public sealed class SoftDeleteFiltersIntegrationTests : PostgresTestBase
 
         var assetId = await db.ScalarAsync<long>("""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD-TEST-A001', at.asset_type_id, s.asset_status_id, 1
+                (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD-TEST-A001', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, 1
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -144,8 +144,8 @@ public sealed class SoftDeleteFiltersIntegrationTests : PostgresTestBase
 
         var assetId = await db.ScalarAsync<long>("""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD-TEST-A201', at.asset_type_id, s.asset_status_id, 1
+                (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD-TEST-A201', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, 1
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'ASIGNADO'
@@ -190,8 +190,8 @@ public sealed class SoftDeleteFiltersIntegrationTests : PostgresTestBase
 
         var assetId = await db.ScalarAsync<long>("""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD-TEST-B001', at.asset_type_id, s.asset_status_id, 1
+                (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD-TEST-B001', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, 1
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -288,8 +288,8 @@ public sealed class SoftDeleteFiltersIntegrationTests : PostgresTestBase
         // Activo en ubicación 1 (no en la 3) → hasAssets para loc 3 = false.
         var assetId = await db.ScalarAsync<long>("""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD-TEST-C201', at.asset_type_id, s.asset_status_id, 1
+                (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD-TEST-C201', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, 1
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'ASIGNADO'
@@ -337,8 +337,8 @@ public sealed class SoftDeleteFiltersIntegrationTests : PostgresTestBase
 
         var assetId = await db.ScalarAsync<long>("""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD-TEST-C301', at.asset_type_id, s.asset_status_id, 1
+                (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD-TEST-C301', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, 1
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'
@@ -372,8 +372,8 @@ public sealed class SoftDeleteFiltersIntegrationTests : PostgresTestBase
 
         var assetId = await db.ScalarAsync<long>("""
             INSERT INTO inventario.assets
-                (inventory_code, asset_type_id, asset_status_id, current_location_id)
-            SELECT 'SD-TEST-E001', at.asset_type_id, s.asset_status_id, 1
+                (inventory_code, model_id, asset_status_id, current_location_id)
+            SELECT 'SD-TEST-E001', inventario.generic_model_id(at.asset_type_id), s.asset_status_id, 1
             FROM inventario.asset_types at
             CROSS JOIN inventario.asset_statuses s
             WHERE at.code = 'PC' AND s.code = 'DISPONIBLE'

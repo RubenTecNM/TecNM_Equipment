@@ -19,13 +19,7 @@ public partial class Acquisition
 
     public decimal? TaxAmount { get; set; }
 
-    public decimal? TotalAmount { get; set; }
-
     public string CurrencyCode { get; set; } = null!;
-
-    public DateOnly? WarrantyStart { get; set; }
-
-    public DateOnly? WarrantyEnd { get; set; }
 
     public string? Notes { get; set; }
 

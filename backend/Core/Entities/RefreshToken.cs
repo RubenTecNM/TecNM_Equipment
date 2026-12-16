@@ -29,8 +29,7 @@ public partial class RefreshToken
     public string? UserAgent { get; set; }
 
     // Sesión central de LoginControl (scripts/add-central-session.sql); null en sesiones que no vienen de allí.
-    public Guid? CentralUserId { get; set; }
-
+    // El id del usuario en LoginControl vive en user_external_logins (3FN).
     public Guid? CentralSessionId { get; set; }
 
     public DateTime? CentralSessionExpiresAt { get; set; }

@@ -34,7 +34,7 @@ public static class AssistantRouter
     public const int MaxTokens = 160;
     private const int ContextChars = 300;
 
-    public static string SystemPrompt(string roleCode, IReadOnlyList<IAssistantTool> tools, IReadOnlyList<string> deniedAreas) => $"""
+    public static string SystemPrompt(string roleCode, IReadOnlyList<IAssistantTool> tools, IReadOnlyList<string> deniedAreas, AssistantSession? session = null) => $"""
         Clasificas mensajes para el asistente del sistema de inventario y mesa de ayuda del TecNM. No respondes datos: decides qué hacer.
         Entiende errores de dedo, palabras coloquiales y frases sin acentos o incompletas; usa la conversación previa para entender seguimientos.
         tipo:
@@ -44,9 +44,10 @@ public static class AssistantRouter
         - aclarar: no se puede saber qué quiere ni con la conversación previa.
         - sin_permiso: pide información de un área que el rol no tiene (lista de abajo), y no es sobre lo suyo propio.
         En consulta y accion elige solo las herramientas necesarias (normalmente una). En charla responde breve y amable (si el tema es ajeno, di que solo ayudas con el inventario y la mesa de ayuda); en aclarar haz una pregunta concreta.
+        Primero la sesión (abajo), luego las herramientas, luego decide. Nunca uses aclarar para preguntar quién es el usuario, qué rol tiene ni qué equipos tiene: está en la sesión. Si la pregunta se contesta completa con la sesión («¿qué equipo tengo?», «¿qué rol tengo?»), usa charla y responde con esos datos.
         Herramientas del rol {roleCode}:
         {string.Join("\n", tools.Select(t => $"- {t.Name}: {t.Summary}"))}
-        Áreas sin permiso para el rol {roleCode}: {(deniedAreas.Count == 0 ? "ninguna" : string.Join(", ", deniedAreas))}.{(roleCode != "USUARIO_GENERAL" ? "" : "\n        Con este rol el asistente (Tecsito) es la mesa de ayuda: en charla, si saluda, preséntate como Tecsito y ofrece levantar un ticket o revisar cómo van los suyos; no ofrezcas consultar el inventario.")}
+        Áreas sin permiso para el rol {roleCode}: {(deniedAreas.Count == 0 ? "ninguna" : string.Join(", ", deniedAreas))}.{(roleCode != "USUARIO_GENERAL" ? "" : "\n        Con este rol el asistente (Tecsito) es la mesa de ayuda: en charla, si saluda, preséntate como Tecsito y ofrece levantar un ticket o revisar cómo van los suyos; no ofrezcas consultar el inventario.")}{(session is null ? "" : $"\n        {session.RouterLine()}")}
         """;
 
     public static JsonObject Schema(IReadOnlyList<IAssistantTool> tools, IReadOnlyList<string> deniedAreas)

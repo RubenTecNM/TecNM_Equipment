@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using TecnmInventario.Api.Common.Behaviors;
 using TecnmInventario.Api.Common.Middleware;
+using TecnmInventario.Api.Common.Notifications;
 using TecnmInventario.Api.Common.Security;
 using TecnmInventario.Api.Common.Storage;
 using TecnmInventario.Api.Data;
@@ -24,6 +25,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers(o => o.Filters.Add<TecnmInventario.Api.Common.Idempotency.IdempotencyFilter>());
 builder.Services.AddOpenApi();
+
+// Notificaciones: SignalR del framework compartido + notificador scoped.
+builder.Services.AddSignalR();
+builder.Services.AddScoped<NotificationRecipients>();
+builder.Services.AddScoped<INotifier, Notifier>();
+builder.Services.AddScoped<TecnmInventario.Api.Modules.Notifications.NotificationsSweep>();
+builder.Services.AddHostedService<TecnmInventario.Api.Modules.Notifications.NotificationsSweepService>();
 
 builder.Services.AddDbContext<TecnmInventarioDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -122,6 +130,7 @@ builder.Services.AddHttpClient<TecnmInventario.Api.Common.Ai.IAiClient,
 builder.Services.AddHttpClient("CentralLogin")
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<TecnmInventario.Api.Modules.Auth.CentralSessionValidator>();
+builder.Services.AddSingleton<TecnmInventario.Api.Modules.Auth.LocalAdminAccess>();
 builder.Services.AddScoped<TecnmInventario.Api.Modules.Users.LoginControlDirectoryClient>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TecnmInventario.Api.Modules.BulkImport.AiImportJobs>();
@@ -131,6 +140,7 @@ builder.Services.AddHostedService<TecnmInventario.Api.Modules.BulkImport.AiImpor
 builder.Services.AddSingleton<TecnmInventario.Api.Modules.Assistant.ConversationStore>();
 builder.Services.AddSingleton<TecnmInventario.Api.Modules.Assistant.ManualIndex>();
 builder.Services.AddScoped<TecnmInventario.Api.Modules.Assistant.AssistantOrchestrator>();
+builder.Services.AddScoped<TecnmInventario.Api.Modules.Assistant.AssistantSessionLoader>();
 foreach (var tool in typeof(Program).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false }
              && typeof(TecnmInventario.Api.Modules.Assistant.IAssistantTool).IsAssignableFrom(t)))
     builder.Services.AddScoped(typeof(TecnmInventario.Api.Modules.Assistant.IAssistantTool), tool);
@@ -158,7 +168,7 @@ if (corsOrigins.Length > 0)
     builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
         .WithOrigins(corsOrigins)
         .AllowCredentials()
-        .WithHeaders("Content-Type", AuthCookies.CsrfHeader, "Idempotency-Key")
+        .WithHeaders("Content-Type", AuthCookies.CsrfHeader, "Idempotency-Key", "X-Requested-With", "X-SignalR-User-Agent")
         .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
         .WithExposedHeaders("Content-Disposition")));
 }
@@ -195,11 +205,13 @@ if (corsOrigins.Length > 0)
 {
     app.UseCors();
 }
-app.UseRateLimiter();
 app.UseMiddleware<CsrfMiddleware>();
 app.UseAuthentication();
+// Después de autenticar: el límite de altas de ticket es por persona.
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<NotificationsHub>(NotificationsHub.Path, o => o.CloseOnAuthenticationExpiration = true);
 // Solo Development + Auth:LoginControl:DevStub (el validador de arranque lo impide en cualquier otro entorno).
 if (app.Environment.IsDevelopment() && authOptions.LoginControl.DevStub)
 {

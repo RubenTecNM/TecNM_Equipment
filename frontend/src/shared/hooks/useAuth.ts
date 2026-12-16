@@ -2,6 +2,7 @@ import { readonly, ref } from 'vue'
 import { authApi } from '../api/auth'
 import { setSessionLostHandler, setSessionRefreshedHandler } from '../api/http'
 import type { AuthSession } from '../api/http'
+import { resetNotifications } from '../realtime/notificationsStore'
 
 // Estado de sesión compartido por toda la app (un solo módulo = un solo
 // estado; no hace falta Pinia). La sesión vive en cookies HttpOnly: aquí
@@ -49,6 +50,7 @@ async function logout(): Promise<void> {
   try {
     await authApi.logout()
   } finally {
+    await resetNotifications().catch(() => {})
     session.value = null
   }
 }

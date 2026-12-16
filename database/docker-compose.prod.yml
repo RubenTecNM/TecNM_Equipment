@@ -17,8 +17,19 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?falta POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:?falta POSTGRES_DB}
+    # Respaldo continuo (specs/respaldos-continuos.design.md): archive_mode solo se puede encender al arrancar. Mientras
+    # `tecnm backup continuo on` no lo active, archivar-wal.sh no guarda nada.
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - summarize_wal=on
+      - -c
+      - archive_command=[ ! -r /opt/tecnm/archivar-wal.sh ] || sh /opt/tecnm/archivar-wal.sh "%p" "%f"
     volumes:
       - pgdata:/var/lib/postgresql
+      - { type: bind, source: ./archivar-wal.sh, target: /opt/tecnm/archivar-wal.sh, read_only: true, bind: { create_host_path: false } }
     networks: [back]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -33,6 +44,8 @@ services:
     build: ../backend
     image: tecnm-api:latest
     restart: unless-stopped
+    # Al detenerla, las peticiones en curso (subir un archivo) alcanzan a terminar: .NET espera hasta 30 s.
+    stop_grace_period: 40s
     depends_on:
       db: { condition: service_healthy }
     environment:

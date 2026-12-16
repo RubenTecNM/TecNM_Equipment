@@ -7,12 +7,17 @@ Lista de activos y ficha detallada con movimientos de ubicación y asignaciones.
 | Ruta | Página | Menú |
 | --- | --- | --- |
 | `/assets` | `views/AssetsPage.vue` — tabla paginada (código, tipo, estado, ubicación, serie, hostname) con búsqueda (código/serie/hostname) y filtros por estado (botones; `?status=CODIGO` lo trae elegido), tipo, ubicación (incluye sub-ubicaciones) y "incluir dados de baja" | "Activos", orden 20, `assets.view` |
-| `/my-assets` | `views/MyAssetsPage.vue` — "Mis equipos": tarjetas de los equipos asignados al usuario (estado, ubicación, desde cuándo, sus tickets de ese equipo) y "Reportar problema" | "Mis equipos", orden 20, oculto a quien tiene `assets.view` (`meta.nav.hideWithPermission`) |
-| `/assets/:assetId` | `views/AssetDetailPage.vue` — datos generales, tipo/estado, movimientos (paginados + registro), asignaciones (registro + devolución) | — |
+| `/my-assets` | `views/MyAssetsPage.vue` — "Mis equipos": tarjetas de los equipos asignados al usuario (estado, ubicación, desde cuándo, sus tickets de ese equipo), su vale de resguardo ("Ver vale", "Firmar" con el lienzo; aviso "Tienes N vales por firmar") y "Reportar problema" | "Mis equipos", orden 20, oculto a quien tiene `assets.view` (`meta.nav.hideWithPermission`) |
+| `/assets/:assetId` | `views/AssetDetailPage.vue` — datos generales, tipo/estado, movimientos (paginados + registro), asignaciones (registro + devolución) con el vale de resguardo de cada una (`AssignmentVoucherPanel`) | — |
 
 ## Reglas reflejadas
 
 - Una sola asignación activa por activo (el backend bloquea duplicados).
+- Asignar y devolver requieren `assignments.manage` (ADMIN y TECNICO).
+- Vale de resguardo (`AssignmentVoucherPanel`, `backend/Modules/CustodyVouchers/specs/custody-vouchers.spec.md`):
+  pendiente → "Firmar aquí" (lienzo `SignaturePad`; quien entrega queda de testigo), "Imprimir" y "Subir firmado"
+  (PDF/JPG/PNG); firmado → "Ver PDF"; asignación activa sin vale → "Generar vale". 409 recarga el vale.
+- Componentes: agregar, cambiar o retirar solo con el equipo en mantenimiento.
 - Movimiento con destino distinto a la ubicación actual.
 - Selector de usuario con búsqueda (top 50, `users.view`).
 - 409 en movimiento/asignación/devolución: recarga la ficha y avisa.

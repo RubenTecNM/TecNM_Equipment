@@ -3,7 +3,8 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { ApiError } from '../api/http'
 import { ALLOWED_MIME_TYPES, MAX_DOCUMENT_BYTES, documentsApi } from '../api/documents'
 import type { DocumentOwnerType, StoredDocument } from '../api/documents'
-import { formatBytes, formatDate } from '../utils/format'
+import { formatBytes, formatDate, formatDateTime } from '../utils/format'
+import { findSaved, isUncertain } from '../utils/uploads'
 import { useAuth } from '../hooks/useAuth'
 import UiModal from './UiModal.vue'
 import UiLoading from './UiLoading.vue'
@@ -54,6 +55,13 @@ async function handleDelete(file: StoredDocument) {
 const items = ref<StoredDocument[] | null>(null)
 const error = ref('')
 const uploading = ref(false)
+const notice = ref('')
+// Archivo que no se pudo subir: se conserva para reintentar sin volver a elegirlo.
+const pending = ref<File | null>(null)
+// Documentos que había antes de subir; null = ya se comprobó que el archivo pendiente no se guardó.
+let knownIds: ReadonlySet<number> | null = null
+// Cambia al salir o al cambiar de registro: detiene una comprobación en curso.
+let checkRun = 0
 const preview = ref<{ url: string; fileName: string } | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 // Blob URLs de PDFs abiertos en pestaña nueva: se revocan al desmontar.
@@ -68,9 +76,19 @@ function load() {
     })
 }
 
-watch(() => [props.ownerType, props.ownerId], load, { immediate: true })
+watch(() => [props.ownerType, props.ownerId], () => {
+  checkRun++
+  pending.value = null
+  knownIds = null
+  notice.value = ''
+  uploading.value = false
+  load()
+}, { immediate: true })
 
-onBeforeUnmount(() => blobUrls.forEach((url) => URL.revokeObjectURL(url)))
+onBeforeUnmount(() => {
+  checkRun++
+  blobUrls.forEach((url) => URL.revokeObjectURL(url))
+})
 
 async function handlePreview(file: StoredDocument) {
   error.value = ''
@@ -134,15 +152,79 @@ async function handleFile(event: Event) {
     error.value = `El archivo pesa ${formatBytes(file.size)}; el máximo es 5 MB.`
     return
   }
+  await send(file)
+}
+
+async function send(file: File) {
+  const run = ++checkRun
   uploading.value = true
+  error.value = ''
+  notice.value = ''
+  pending.value = null
+  knownIds = null
   try {
-    await documentsApi.upload(props.ownerType, props.ownerId, file)
-    load()
+    const before = items.value ?? (await documentsApi.list(props.ownerType, props.ownerId))
+    if (run !== checkRun) return
+    const ids = new Set(before.map((d) => d.documentId))
+    try {
+      await documentsApi.upload(props.ownerType, props.ownerId, file)
+    } catch (err) {
+      if (run === checkRun && err instanceof ApiError && isUncertain(err.status)) {
+        pending.value = file
+        knownIds = ids
+        await checkSaved()
+        return
+      }
+      throw err
+    }
+    if (run === checkRun) load()
   } catch (err) {
+    if (run !== checkRun) return
+    // Un rechazo del servidor (tipo, tamaño, permiso) no cambia al reintentar.
+    if (!(err instanceof ApiError) || isUncertain(err.status) || err.status === 429 || err.status === 500) pending.value = file
     error.value = err instanceof ApiError ? err.message : 'No se pudo subir el archivo.'
   } finally {
-    uploading.value = false
+    if (run === checkRun) uploading.value = false
   }
+}
+
+const CHECK_EVERY_MS = 5000
+const CHECK_TIMES = 60 // 5 minutos: más de lo que tarda una actualización en devolver la API
+
+/** La respuesta no llegó: espera a que el servidor vuelva y mira si el archivo quedó guardado, para no subirlo dos veces. */
+async function checkSaved() {
+  const file = pending.value
+  const ids = knownIds
+  if (!file || !ids) return
+  const run = checkRun
+  uploading.value = true
+  error.value = ''
+  notice.value = `Se perdió la conexión. Comprobando si ${file.name} se guardó. No cierres esta página.`
+  for (let i = 0; i < CHECK_TIMES; i++) {
+    await new Promise((resolve) => setTimeout(resolve, CHECK_EVERY_MS))
+    if (run !== checkRun) return
+    const documents = await documentsApi.list(props.ownerType, props.ownerId).catch(() => null)
+    if (run !== checkRun) return
+    if (!documents) continue
+    items.value = documents
+    knownIds = null
+    uploading.value = false
+    const saved = findSaved(ids, documents, file, session.value?.userId)
+    notice.value = saved ? `Se guardó: ${saved.fileName}, ${formatDateTime(saved.createdAt)}` : ''
+    if (saved) pending.value = null
+    else error.value = `No se guardó: ${file.name}.`
+    return
+  }
+  uploading.value = false
+  notice.value = ''
+  error.value = `Sigue sin haber conexión. ${file.name} no se ha perdido: reintenta cuando vuelva.`
+}
+
+// Sin comprobar todavía si se guardó, reintentar es comprobarlo primero.
+function retry() {
+  if (uploading.value || !pending.value) return
+  if (knownIds) void checkSaved()
+  else void send(pending.value)
 }
 
 const buttonClass =
@@ -163,6 +245,8 @@ const buttonClass =
     </div>
 
     <p v-if="error" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">{{ error }}</p>
+    <p v-if="notice" role="status" class="mb-3 rounded-md bg-muted px-3 py-2 text-sm text-foreground">{{ notice }}</p>
+    <button v-if="pending && !uploading" type="button" :class="[buttonClass, 'mb-3']" @click="retry">Reintentar {{ pending.name }}</button>
 
     <UiLoading v-if="items === null && !error">Cargando archivos…</UiLoading>
     <p v-else-if="items !== null && items.length === 0" class="text-sm text-muted-foreground">{{ emptyText }}</p>

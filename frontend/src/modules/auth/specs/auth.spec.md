@@ -18,7 +18,7 @@ Iniciar sesión mediante LoginControl (login central TecNM); la sesión vive en 
 
 ## Reglas de UI
 - Logo y nombre del sistema centrados, un botón y los dominios de correo que acepta LoginControl.
-- No hay formulario de usuario y contraseña.
+- Solo si `providers.localAdmin`, formulario "Entrar como administrador local" (contraseña, `POST /api/auth/local-login`). No hay otro.
 - Los errores se muestran en un bloque con `role="alert"`.
 - El bloque de modo prueba solo aparece si hay cuentas de desarrollo.
 

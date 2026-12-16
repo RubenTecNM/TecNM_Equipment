@@ -29,7 +29,6 @@ public partial class AssetType
 
     public int Version { get; set; }
 
-    public virtual ICollection<Asset> Assets { get; set; } = new List<Asset>();
 
     public virtual AppUser? CreatedByNavigation { get; set; }
 
