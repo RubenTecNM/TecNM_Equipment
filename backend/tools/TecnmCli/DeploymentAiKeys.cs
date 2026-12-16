@@ -69,30 +69,51 @@ internal sealed partial class Deployment
 
     private HttpClient? OmniLogin()
     {
+        // Quien entra por aquí puede cambiar las claves: el estado las vuelve a contar.
+        _providerCount = null;
         RequireInstalled();
         if (!AiGateway.Enabled(Env) || !AiHealthy()) { Ui.Error("OmniRoute no está encendido: tecnm ai install."); return null; }
-        var http = new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer() })
-            { BaseAddress = new Uri(AiGateway.LocalUrl), Timeout = TimeSpan.FromSeconds(30) };
-        var login = http.PostAsJsonAsync("api/auth/login", new { password = Env.GetValueOrDefault("OMNIROUTE_PASSWORD", "") }).GetAwaiter().GetResult();
-        if (login.IsSuccessStatusCode) return http;
-        Ui.Error($"El panel de OmniRoute rechazó la contraseña ({(int)login.StatusCode}).");
+        var http = OmniClient(TimeSpan.FromSeconds(30));
+        var login = OmniSignIn(http);
+        if (login == HttpStatusCode.OK) return http;
+        Ui.Error($"El panel de OmniRoute rechazó la contraseña ({(int)login}).");
         http.Dispose();
         return null;
+    }
+
+    private static HttpClient OmniClient(TimeSpan timeout) =>
+        new(new HttpClientHandler { CookieContainer = new CookieContainer() }) { BaseAddress = new Uri(AiGateway.LocalUrl), Timeout = timeout };
+
+    private HttpStatusCode OmniSignIn(HttpClient http)
+    {
+        using var login = http.PostAsJsonAsync("api/auth/login", new { password = Env.GetValueOrDefault("OMNIROUTE_PASSWORD", "") }).GetAwaiter().GetResult();
+        return login.IsSuccessStatusCode ? HttpStatusCode.OK : login.StatusCode;
     }
 
     /// <summary>Claves de proveedor activas en OmniRoute; null si no se pudo consultar (no se afirma nada).</summary>
     private int? ActiveProviders()
     {
-        using var http = OmniLogin();
-        if (http is null) return null;
+        // Sin mensajes: el menú la llama en segundo plano mientras dibuja.
+        using var http = OmniClient(TimeSpan.FromSeconds(5));
         try
         {
-            return ListProviders(http).Count(k => k.Active);
+            return OmniSignIn(http) == HttpStatusCode.OK ? ListProviders(http).Count(k => k.Active) : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             return null;
         }
+    }
+
+    private static readonly TimeSpan ProviderCountAge = TimeSpan.FromMinutes(1);
+    private Tuple<DateTime, int?>? _providerCount;
+
+    /// <summary>OmniRoute responde pero sin clave de ningún proveedor: Tecsito no contesta. El menú pregunta cada pocos segundos; aquí se entra al panel una vez por minuto.</summary>
+    private bool AiMissingKey()
+    {
+        if (_providerCount is not { } last || DateTime.UtcNow - last.Item1 > ProviderCountAge)
+            _providerCount = last = Tuple.Create(DateTime.UtcNow, ActiveProviders());
+        return last.Item2 == 0;
     }
 
     public sealed record ProviderKey(string Id, string Provider, string Name, bool Active, string MaskedKey);

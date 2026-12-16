@@ -150,6 +150,18 @@ public class CliScreenTests
     }
 
     [Fact]
+    public void Un_servicio_encendido_al_que_le_falta_algo_avisa_y_no_sale_en_verde()
+    {
+        var status = Status() with { Services = [new("Asistente IA", "http://127.0.0.1:20128", true, "encendido sin clave de proveedor: opción I")] };
+
+        var row = StatusDashboard.Rows(status).Single(r => r.Label == "Asistente IA");
+
+        Assert.Equal(Health.Warning, row.Health);
+        Assert.Contains("sin clave", row.Value);
+        Assert.Contains("sin clave", string.Join('\n', Text(StatusDashboard.Lines(status, 100, brief: true, Still))));
+    }
+
+    [Fact]
     public void Resumido_conserva_el_servicio_y_los_avisos()
     {
         var brief = string.Join('\n', Text(StatusDashboard.Lines(Status(), 100, brief: true, Still)));

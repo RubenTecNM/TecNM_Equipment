@@ -188,6 +188,7 @@ internal sealed partial class Deployment(string root)
         var aiEnabled = installed && AiGateway.Enabled(Env);
         var containers = withContainers && installed && docker ? Containers() : [];
         var aiHealthy = aiEnabled && docker && AiHealthy();
+        var aiMissingKey = aiHealthy && AiMissingKey();
         var plan = installed ? ReadBackupPlan() : null;
         return new StatusInfo(
             Installed: installed,
@@ -201,13 +202,14 @@ internal sealed partial class Deployment(string root)
             AiEnabled: aiEnabled,
             AiHealthy: aiHealthy,
             BackupScheduled: installed && BackupScheduled(),
-            Services: BuildServices(installed, containers, aiHealthy),
+            Services: BuildServices(installed, containers, aiHealthy, aiMissingKey),
             BackupWarnings: installed ? BackupWarnings() : [],
             PlanBackup: plan is null ? null : BackupPanel.PlanLine(plan, DateTimeOffset.Now),
-            ContinuousBackup: plan is null ? null : BackupPanel.ContinuousLine(plan, plan.Continuo.Activo ? ContinuousLast(plan) : null, DateTimeOffset.Now));
+            ContinuousBackup: plan is null ? null : BackupPanel.ContinuousLine(plan, plan.Continuo.Activo ? ContinuousLast(plan) : null, DateTimeOffset.Now),
+            AiMissingKey: aiMissingKey);
     }
 
-    private List<ServiceInfo> BuildServices(bool installed, IReadOnlyList<ContainerInfo> containers, bool aiHealthy)
+    private List<ServiceInfo> BuildServices(bool installed, IReadOnlyList<ContainerInfo> containers, bool aiHealthy, bool aiMissingKey)
     {
         bool Up(string service) => containers.Any(c => c.Service == service && c.State == "running");
         var p = Ports;
@@ -216,7 +218,7 @@ internal sealed partial class Deployment(string root)
             new("Pantallas", $"https://{Host}:{p.Web}", installed && Up("web")),
             new("API", $"https://{Host}:{p.Api}", installed && Up("api")),
             new("Base de datos", p.Db is { } db ? $"127.0.0.1:{db}" : "red interna de Docker", installed && Up("db")),
-            new("Asistente IA", AiGateway.LocalUrl, aiHealthy),
+            new("Asistente IA", AiGateway.LocalUrl, aiHealthy, aiMissingKey ? "encendido sin clave de proveedor: opción I" : null),
             // El sandbox no corre en Docker: se mira si algo escucha en sus puertos.
             new("Sandbox (pantallas)", "http://localhost:5173", PortRules.IsListening(5173)),
             new("Sandbox (API)", "http://localhost:5112", PortRules.IsListening(5112)),
@@ -257,7 +259,7 @@ internal sealed partial class Deployment(string root)
             Ui.Info($"  {(c.State == "running" ? "●" : "○")} {c.Service,-6} {c.Status}");
         Ui.Title("Servicios");
         foreach (var s in status.Services)
-            Ui.Info(s.Running ? $"  ● {s.Name,-20} {s.Where}" : $"  ○ {s.Name,-20} apagado");
+            Ui.Info(s.Warning is not null ? $"  ◐ {s.Name,-20} {s.Warning}" : s.Running ? $"  ● {s.Name,-20} {s.Where}" : $"  ○ {s.Name,-20} apagado");
         Ui.Title("Salud");
         if (!status.DockerAvailable) Ui.Error("Docker no responde.");
         if (status.Healthy) Ui.Ok($"API y base de datos responden ({HealthUrl})");
@@ -272,7 +274,8 @@ internal sealed partial class Deployment(string root)
         if (status.ContinuousBackup is { } continuous) Ui.Info($"Respaldo continuo: {continuous.Texto}");
         // Sin punto en 26 h, copia atrasada, prueba fallida o vieja, puntos dañados, limpieza sin terminar (panel: opción P).
         foreach (var warning in status.BackupWarnings ?? []) Ui.Warn($"Respaldos: {warning}");
-        Ui.Info($"Asistente IA: {(status.AiEnabled ? (status.AiHealthy ? "listo" : "sin responder") : "apagado")}");
+        if (status.AiMissingKey) Ui.Warn("Asistente IA: falta la clave de un proveedor y Tecsito no contesta. Agrégala en tecnm, opción I > Claves API.");
+        else Ui.Info($"Asistente IA: {(status.AiEnabled ? (status.AiHealthy ? "listo" : "sin responder") : "apagado")}");
     }
 
     public bool Logs(int tail = 80)
@@ -869,7 +872,7 @@ internal sealed record CertificateInfo(string Subject, string NotAfter, int Days
 
 internal sealed record StatusInfo(bool Installed, bool DockerAvailable, bool Healthy, string WebUrl, string HealthUrl,
     IReadOnlyList<ContainerInfo> Containers, int? CertificateDaysLeft, string? LastBackup, bool AiEnabled, bool AiHealthy, bool BackupScheduled,
-    IReadOnlyList<ServiceInfo> Services, IReadOnlyList<string>? BackupWarnings = null, BackupLine? PlanBackup = null, BackupLine? ContinuousBackup = null);
+    IReadOnlyList<ServiceInfo> Services, IReadOnlyList<string>? BackupWarnings = null, BackupLine? PlanBackup = null, BackupLine? ContinuousBackup = null, bool AiMissingKey = false);
 
 /// <summary>Un respaldo en el estado: cada cuánto corre y cuándo le toca o cuándo corrió. Aviso: pide atención.</summary>
 internal sealed record BackupLine(bool Activo, bool Aviso, string Texto);

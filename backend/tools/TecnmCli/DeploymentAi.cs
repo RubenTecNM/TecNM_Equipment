@@ -13,7 +13,7 @@ namespace TecnmCli;
 /// </summary>
 internal sealed partial class Deployment
 {
-    public string AiStatusLine() => AiGateway.Enabled(Env) ? (AiHealthy() ? "IA: ● lista" : "IA: ○ sin responder") : "IA: apagada";
+    public string AiStatusLine() => AiGateway.Enabled(Env) ? (!AiHealthy() ? "IA: ○ sin responder" : AiMissingKey() ? "IA: ◐ encendida sin clave de proveedor: opción 5" : "IA: ● lista") : "IA: apagada";
 
     /// <param name="askKeys">El menú pide las API keys (de cualquier proveedor) sin mostrarlas; el comando directo nunca
     /// pregunta y solo toma TECNM_NVIDIA_API_KEY / TECNM_GEMINI_API_KEY (o NVIDIA_API_KEY / GEMINI_API_KEY de .env.prod).</param>

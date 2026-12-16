@@ -7,8 +7,8 @@ namespace TecnmCli;
 /// <summary>Puertos publicados: pantallas (web), proxy de la API y, si se pide, PostgreSQL en 127.0.0.1.</summary>
 internal sealed record PortSet(int Web, int Api, int? Db);
 
-/// <summary>Un servicio y dónde se entra a él; Running=false se muestra como "apagado".</summary>
-internal sealed record ServiceInfo(string Name, string Where, bool Running);
+/// <summary>Un servicio y dónde se entra a él; Running=false se muestra como "apagado". Warning: encendido, pero le falta algo para servir.</summary>
+internal sealed record ServiceInfo(string Name, string Where, bool Running, string? Warning = null);
 
 internal static class PortRules
 {

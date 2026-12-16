@@ -18,7 +18,7 @@ internal static class StatusDashboard
                 : !s.Installed ? new(Health.Warning, "Servicio", "no instalado: opción 9")
                 : s.Healthy ? new(Health.Up, "Servicio", "en línea") : new(Health.Down, "Servicio", "detenido o sin responder"),
             s.DockerAvailable ? new(Health.Up, "Docker", "conectado") : new(Health.Down, "Docker", "no responde: inícialo"),
-            .. s.Services.Select(v => new Row(v.Running ? Health.Up : Health.Off, v.Name, v.Running ? v.Where : "apagado")),
+            .. s.Services.Select(v => v.Warning is { } w ? new Row(Health.Warning, v.Name, w) : new Row(v.Running ? Health.Up : Health.Off, v.Name, v.Running ? v.Where : "apagado")),
             s.CertificateDaysLeft is not { } days ? new(Health.Off, "Certificado", "no hay")
                 : new(days < 30 ? Health.Warning : Health.Up, "Certificado", days < 0 ? "vencido" : $"vence en {days} días"),
             s.LastBackup is null ? new(s.Installed ? Health.Warning : Health.Off, "Último respaldo", "ninguno")
